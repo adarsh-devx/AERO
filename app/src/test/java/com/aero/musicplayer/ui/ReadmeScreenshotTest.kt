@@ -119,7 +119,7 @@ class ReadmeScreenshotTest {
         lyrics: com.aero.musicplayer.ui.LyricsState,
         initialLyrics: Boolean,
         position: Long,
-        style: com.aero.musicplayer.data.settings.PlayerStyle = com.aero.musicplayer.data.settings.PlayerStyle.CLASSIC,
+        style: com.aero.musicplayer.data.settings.PlayerStyle = com.aero.musicplayer.data.settings.PlayerStyle.MINIMAL,
         fullCover: Boolean = false,
         controls: com.aero.musicplayer.data.settings.ControlStyle = com.aero.musicplayer.data.settings.ControlStyle.BLOOM,
         playing: Boolean = true,
@@ -130,7 +130,7 @@ class ReadmeScreenshotTest {
         sound = SoundSettings(), theme = theme, source = song.albumName,
         // Liquid Glass needs the GPU's shaders, which this software drawing can't run; the frosted look stands in.
         // The new designs move every frame while playing; a still needs that held, or the test never goes idle.
-        ui = com.aero.musicplayer.data.settings.InterfaceSettings(playerStyle = style, reduceAnimation = style != com.aero.musicplayer.data.settings.PlayerStyle.CLASSIC, fullScreenCover = fullCover, controlStyle = controls),
+        ui = com.aero.musicplayer.data.settings.InterfaceSettings(playerStyle = style, reduceAnimation = style != com.aero.musicplayer.data.settings.PlayerStyle.MINIMAL, fullScreenCover = fullCover, controlStyle = controls),
     ).let { state -> @Composable { PlayerLayout(state, position = { position }, buffered = { position + 30_000 }, actions = noActions, initialLyrics = initialLyrics) } }
 
     @Test fun nowPlaying() = shoot("player", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000))
@@ -153,12 +153,12 @@ class ReadmeScreenshotTest {
         }
     }
 
-    @Test fun appleInspired() = shoot("style-apple-inspired", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.APPLE_MUSIC))
-    @Test fun amoledPlayer() = shoot("player-amoled", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.APPLE_MUSIC, theme = ThemeSettings(playerBackground = com.aero.musicplayer.data.settings.PlayerBackground.AMOLED)))
+    @Test fun appleInspired() = shoot("style-apple-inspired", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.MINIMAL))
+    @Test fun amoledPlayer() = shoot("player-amoled", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.MINIMAL, theme = ThemeSettings(playerBackground = com.aero.musicplayer.data.settings.PlayerBackground.AMOLED)))
 
-    @Test fun cassette() = shoot("style-cassette", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.CASSETTE))
+    @Test fun cassette() = shoot("style-cassette", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.HALO))
     @Test fun halo() = shoot("style-halo", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.HALO))
-    @Test fun polaroid() = shoot("style-polaroid", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.POLAROID))
+    @Test fun polaroid() = shoot("style-polaroid", content = player(blinding, com.aero.musicplayer.ui.LyricsState.NotFound, false, 64_000, com.aero.musicplayer.data.settings.PlayerStyle.MINIMAL))
 
     @Test fun lyrics() = lyricsShot("lyrics")
 

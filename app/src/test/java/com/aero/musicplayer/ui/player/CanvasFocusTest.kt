@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.player
+package com.aero.musicplayer.ui.player
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -59,7 +59,7 @@ class CanvasFocusTest {
             shuffle = false, repeatMode = Player.REPEAT_MODE_OFF, durationMs = 180_000,
             lyrics = LyricsState.NotFound, queue = listOf(song), currentIndex = 0, upNext = emptyList(),
             sound = SoundSettings(), theme = theme, source = null,
-            ui = InterfaceSettings(playerStyle = PlayerStyle.CLASSIC, reduceAnimation = false, fullScreenCover = true, canvasFocus = focus),
+            ui = InterfaceSettings(playerStyle = PlayerStyle.MINIMAL, reduceAnimation = false, fullScreenCover = true, canvasFocus = focus),
             canvasVideo = canvas,
         )
         compose.mainClock.autoAdvance = false

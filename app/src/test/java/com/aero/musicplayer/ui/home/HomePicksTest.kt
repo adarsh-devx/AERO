@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.home
+package com.aero.musicplayer.ui.home
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.PaddingValues
@@ -33,7 +33,7 @@ class HomePicksTest {
         compose.setContent {
             MaterialTheme(darkColorScheme()) {
                 Surface {
-                    HomeScreen(PaddingValues(), SongActions(null, false, { _, _, _, _ -> }, {}, {}), {}, {}, {})
+                    HomeScreen(PaddingValues(), SongActions(null, false, { _, _, _, _ -> }, {}, {}), {}, {})
                 }
             }
         }

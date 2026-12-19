@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.player
+package com.aero.musicplayer.ui.player
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -78,11 +78,11 @@ class PaneTransitionTest {
         }
     }
 
-    @Test fun classicLyricsShrinksBeforeReachingTheHeader() = transition(PlayerStyle.CLASSIC, "Lyrics")
-    @Test fun classicQueueShrinksBeforeReachingTheHeader() = transition(PlayerStyle.CLASSIC, "Queue")
-    @Test fun appleLyricsShrinksBeforeReachingTheHeader() = transition(PlayerStyle.APPLE_MUSIC, "Lyrics")
-    @Test fun appleQueueShrinksBeforeReachingTheHeader() = transition(PlayerStyle.APPLE_MUSIC, "Queue")
-    @Test fun fullClassicCoverShrinksBeforeReachingTheHeader() = transition(PlayerStyle.CLASSIC, "Lyrics", true)
+    @Test fun classicLyricsShrinksBeforeReachingTheHeader() = transition(PlayerStyle.MINIMAL, "Lyrics")
+    @Test fun classicQueueShrinksBeforeReachingTheHeader() = transition(PlayerStyle.MINIMAL, "Queue")
+    @Test fun appleLyricsShrinksBeforeReachingTheHeader() = transition(PlayerStyle.HALO, "Lyrics")
+    @Test fun appleQueueShrinksBeforeReachingTheHeader() = transition(PlayerStyle.HALO, "Queue")
+    @Test fun fullClassicCoverShrinksBeforeReachingTheHeader() = transition(PlayerStyle.MINIMAL, "Lyrics", true)
 
     private fun transition(style: PlayerStyle, pane: String, fullCover: Boolean = false) {
         val song = Song("test", "Test track", "Test artist", "https://covers.invalid/test.jpg", "3:00")

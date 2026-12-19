@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.home
+package com.aero.musicplayer.ui.home
 
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.material3.MaterialTheme
@@ -68,7 +68,7 @@ class RecentsPlayTest {
     @Test fun homeRecentsPlaysTheSongWithItsRadio() {
         ScreenCache.put(homeCacheKey(), listOf(HomeShelf("Recommended for you", (1..8).map { ShelfItem("Song $it", "Artist", null, "id$it", null) })))
         compose.setContent {
-            MaterialTheme(darkColorScheme()) { Surface { HomeScreen(PaddingValues(), actions, {}, {}, {}) } }
+            MaterialTheme(darkColorScheme()) { Surface { HomeScreen(PaddingValues(), actions, {}, {}) } }
         }
         compose.waitForIdle()
         compose.onNodeWithContentDescription("Recently played").performClick()

@@ -63,7 +63,6 @@ internal object SongSheetFixtures {
                         "and reached the top ten of the indie charts in three countries.",
                     "https://en.wikipedia.org/wiki/Paper_Lanterns",
                 ),
-                AboutText(AboutSource.LASTFM, "A slow, warm duet that listeners keep coming back to on late evenings.", "https://www.last.fm/music/Nova+Reyes/_/Paper+Lanterns"),
             ),
             links = listOf(
                 ServiceLink(MusicService.SPOTIFY, "https://open.spotify.com/track/1"),

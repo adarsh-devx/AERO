@@ -1,4 +1,4 @@
-﻿"""Check SEO metadata and exported store-package consistency without network access."""
+"""Check SEO metadata and exported store-package consistency without network access."""
 import json
 import re
 import subprocess

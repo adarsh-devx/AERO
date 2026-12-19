@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.player
+package com.aero.musicplayer.ui.player
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -78,7 +78,7 @@ class VideoBoxTest {
 
     private val song = Song("x", "Lanterns Over Harbour", "The Quiet Cartographers", "https://covers.invalid/lanterns.jpg", "4:03")
 
-    private fun state(videoMode: Boolean = true, reduce: Boolean = true, style: PlayerStyle = PlayerStyle.CLASSIC, fullCover: Boolean = false, videoAvailable: Boolean = true) = PlayerUiState(
+    private fun state(videoMode: Boolean = true, reduce: Boolean = true, style: PlayerStyle = PlayerStyle.MINIMAL, fullCover: Boolean = false, videoAvailable: Boolean = true) = PlayerUiState(
         song = song, isPlaying = true, isSounding = true, isBuffering = false, hasNext = true, shuffle = false,
         repeatMode = Player.REPEAT_MODE_OFF, durationMs = 243_000, lyrics = LyricsState.NotFound, queue = listOf(song),
         currentIndex = 0, upNext = emptyList(), sound = SoundSettings(), theme = ThemeSettings(),
@@ -179,7 +179,7 @@ class VideoBoxTest {
     }
 
     @Test fun theLyricsFirstStyleShowsTheVideoInItsHeader() {
-        show(state(style = PlayerStyle.LYRICS_FIRST))
+        show(state(style = PlayerStyle.HALO))
         compose.onNodeWithTag("video-picture").assertIsDisplayed()
         val box = compose.onNodeWithTag("video-cover-box").getBoundsInRoot()
         assertEquals(16f / 9f, (box.right - box.left) / (box.bottom - box.top), 0.03f)

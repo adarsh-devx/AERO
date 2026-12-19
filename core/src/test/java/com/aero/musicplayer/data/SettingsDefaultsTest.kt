@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data
+package com.aero.musicplayer.data
 
 import com.aero.musicplayer.data.settings.GLASS_STYLE_VERSION
 import com.aero.musicplayer.data.settings.GlassStyle
@@ -58,7 +58,7 @@ class SettingsDefaultsTest {
         val ui = json.decodeFromString<SettingsState>("{}").ui
         assertEquals(GlassStyle.WEB, ui.glassStyle)
         assertEquals(GLASS_STYLE_VERSION, ui.glassStyleVersion)
-        assertEquals(com.aero.musicplayer.data.settings.DockMotion.MINIMIZE, ui.dockMotion)
+        assertEquals(com.aero.musicplayer.data.settings.DockMotion.CAPSULE, ui.dockMotion)
     }
 
     @Test fun liquidGlassIsTheNewDefaultBesideFrosted() {
@@ -124,7 +124,7 @@ class SettingsDefaultsTest {
 
     @Test fun aPlayerBackgroundThatWasDroppedReadsBackAsTheDefault() {
         val settings = json.decodeFromString<SettingsState>("""{"theme":{"playerBackground":"PLAIN","pureBlack":false}}""")
-        assertEquals(com.aero.musicplayer.data.settings.PlayerBackground.BLUR, settings.theme.playerBackground)
+        assertEquals(com.aero.musicplayer.data.settings.PlayerBackground.ECHO_GLOW, settings.theme.playerBackground)
         assertFalse(settings.theme.pureBlack)
         // Blur was dropped once and is back: an old choice of it holds again.
         assertEquals(
@@ -170,7 +170,7 @@ class SettingsDefaultsTest {
     @Test fun aDroppedDockMotionReadsBackAsTheDefault() {
         for (old in listOf("FOLD", "GLIDE", "RETRACT", "CASCADE")) {
             val settings = json.decodeFromString<SettingsState>("""{"ui":{"dockMotion":"$old","dockLens":"JELLY"}}""")
-            assertEquals(com.aero.musicplayer.data.settings.DockMotion.MINIMIZE, settings.ui.dockMotion)
+            assertEquals(com.aero.musicplayer.data.settings.DockMotion.CAPSULE, settings.ui.dockMotion)
             // The rest of the file still reads.
             assertEquals(com.aero.musicplayer.data.settings.DockLens.JELLY, settings.ui.dockLens)
         }
@@ -243,13 +243,13 @@ class SettingsDefaultsTest {
     }
 
     @Test fun pageButtonsDefaultToGlassAndAccentSurvivesBackup() {
-        assertEquals(com.aero.musicplayer.data.settings.PageButtons.GLASS, json.decodeFromString<SettingsState>("{}").ui.pageButtons)
-        // Settings saved before the choice existed, or by a newer version with a look this one lacks, read back as glass.
-        assertEquals(com.aero.musicplayer.data.settings.PageButtons.GLASS, json.decodeFromString<SettingsState>("""{"ui":{"listBackground":"PLAIN"}}""").ui.pageButtons)
-        assertEquals(com.aero.musicplayer.data.settings.PageButtons.GLASS, json.decodeFromString<SettingsState>("""{"ui":{"pageButtons":"CHROME"}}""").ui.pageButtons)
-        val accent = json.decodeFromString<SettingsState>("""{"ui":{"pageButtons":"ACCENT"}}""")
-        assertEquals(com.aero.musicplayer.data.settings.PageButtons.ACCENT, accent.ui.pageButtons)
-        assertEquals(com.aero.musicplayer.data.settings.PageButtons.ACCENT, json.decodeFromString<SettingsState>(json.encodeToString(accent)).ui.pageButtons)
+        assertEquals(com.aero.musicplayer.data.settings.PageButtons.ACCENT, json.decodeFromString<SettingsState>("{}").ui.pageButtons)
+        // Settings saved before the choice existed, or by a newer version with a look this one lacks, read back as the default.
+        assertEquals(com.aero.musicplayer.data.settings.PageButtons.ACCENT, json.decodeFromString<SettingsState>("""{"ui":{"listBackground":"PLAIN"}}""").ui.pageButtons)
+        assertEquals(com.aero.musicplayer.data.settings.PageButtons.ACCENT, json.decodeFromString<SettingsState>("""{"ui":{"pageButtons":"CHROME"}}""").ui.pageButtons)
+        val glass = json.decodeFromString<SettingsState>("""{"ui":{"pageButtons":"GLASS"}}""")
+        assertEquals(com.aero.musicplayer.data.settings.PageButtons.GLASS, glass.ui.pageButtons)
+        assertEquals(com.aero.musicplayer.data.settings.PageButtons.GLASS, json.decodeFromString<SettingsState>(json.encodeToString(glass)).ui.pageButtons)
     }
 }
 

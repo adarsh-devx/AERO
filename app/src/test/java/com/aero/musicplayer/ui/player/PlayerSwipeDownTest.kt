@@ -301,7 +301,7 @@ class PlayerSwipeDownTest {
     }
 
     @Test fun aFlickDownOnTheEdgeToEdgeCoverClosesIt() {
-        show(InterfaceSettings(playerStyle = PlayerStyle.CLASSIC, fullScreenCover = true))
+        show(InterfaceSettings(playerStyle = PlayerStyle.MINIMAL, fullScreenCover = true))
         val misses = missed(thumbFlicks("full cover", cover) + shortFlicks("full cover", cover))
         assertEquals("flicks that left the player open: $misses", emptyList<String>(), misses)
     }
@@ -312,7 +312,7 @@ class PlayerSwipeDownTest {
         loop.drawn.value = true
         try {
             settleMs = 7_000
-            show(InterfaceSettings(playerStyle = PlayerStyle.CLASSIC, fullScreenCover = true, canvasFocus = true), canvas = url)
+            show(InterfaceSettings(playerStyle = PlayerStyle.MINIMAL, fullScreenCover = true, canvasFocus = true), canvas = url)
             compose.onNodeWithContentDescription("Queue").assertDoesNotExist()
             val misses = missed(thumbFlicks("canvas", cover) + shortFlicks("canvas", cover) + thumbFlicks("title over canvas", title) + shortFlicks("title over canvas", title))
             assertEquals("flicks that left the player open: $misses", emptyList<String>(), misses)
@@ -390,7 +390,7 @@ class PlayerSwipeDownTest {
     }
 
     @Test fun inTheLyricsFirstLayoutASwipeDownOnTheLyricsClosesIt() {
-        show(InterfaceSettings(playerStyle = PlayerStyle.LYRICS_FIRST))
+        show(InterfaceSettings(playerStyle = PlayerStyle.HALO))
         val misses = missed(shortFlicks("lyric line", lyricLine) + thumbFlicks("lyric line", lyricLine).take(6) + shortFlicks("lyrics", lyricsMiddle))
         assertEquals("flicks that left the player open: $misses", emptyList<String>(), misses)
         assertEquals(emptyList<Long>(), seeks)
@@ -398,7 +398,7 @@ class PlayerSwipeDownTest {
 
     /** The log names what was under the finger: the lyrics, not the cover kept built under them. */
     @Test fun aSwipeDownOnTheLyricsIsLoggedAsFromTheLyrics() {
-        show(InterfaceSettings(playerStyle = PlayerStyle.CLASSIC, fullScreenCover = true))
+        show(InterfaceSettings(playerStyle = PlayerStyle.MINIMAL, fullScreenCover = true))
         toLyrics()
         val before = com.aero.musicplayer.data.AppLog.snapshot().size
         val at = lyricLine()

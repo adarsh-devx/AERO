@@ -104,7 +104,7 @@ private fun PillShell(nav: NavHostController, pill: Boolean, hasSong: Boolean, r
                     fun page(route: String, content: @Composable () -> Unit) = composable(route) {
                         Box(Modifier.fillMaxSize().pageBleedPadding(), propagateMinConstraints = true) { content() }
                     }
-                    page("home") { com.aero.musicplayer.ui.home.HomeScreen(padding, actions, {}, {}, {}) }
+                    page("home") { com.aero.musicplayer.ui.home.HomeScreen(padding, actions, {}, {}) }
                     page("library") {
                         com.aero.musicplayer.ui.library.LibraryScreen(padding, actions, com.aero.musicplayer.ui.library.LibraryNav({}, {}, {}, {}, {}, {}, {}, {}))
                     }

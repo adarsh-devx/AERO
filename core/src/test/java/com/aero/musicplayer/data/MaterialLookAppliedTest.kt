@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data
+package com.aero.musicplayer.data
 
 import com.aero.musicplayer.data.settings.InterfaceSettings
 import com.aero.musicplayer.data.settings.ListBackground
@@ -33,7 +33,7 @@ class MaterialLookAppliedTest {
 
     @Test fun turningItOffGivesBackTheUsersLook() {
         val mine = SettingsState(
-            ui = InterfaceSettings().copy(sheetStyle = SheetStyle.SOLID, listBackground = ListBackground.COVER, coverGlow = false),
+            ui = InterfaceSettings().copy(materialLook = false, sheetStyle = SheetStyle.SOLID, listBackground = ListBackground.COVER, coverGlow = false),
         )
         val off = materialLookApplied(materialLookApplied(mine, true), false)
         assertFalse(off.ui.materialLook)
@@ -68,7 +68,7 @@ class MaterialLookAppliedTest {
     }
 
     @Test fun turningItOffWhenItWasNeverOnChangesNothing() {
-        val mine = SettingsState(ui = InterfaceSettings().copy(reduceBlur = true))
+        val mine = SettingsState(ui = InterfaceSettings().copy(materialLook = false, reduceBlur = true))
         assertEquals(mine, materialLookApplied(mine, false))
     }
 }

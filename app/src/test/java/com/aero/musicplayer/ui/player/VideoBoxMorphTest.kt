@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.player
+package com.aero.musicplayer.ui.player
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -402,7 +402,7 @@ class VideoBoxMorphTest {
         song = song, isPlaying = true, isSounding = true, isBuffering = false, hasNext = true, shuffle = false,
         repeatMode = Player.REPEAT_MODE_OFF, durationMs = 251_000, lyrics = LyricsState.NotFound, queue = listOf(song),
         currentIndex = 0, upNext = emptyList(), sound = SoundSettings(), theme = ThemeSettings(),
-        ui = InterfaceSettings(playerStyle = PlayerStyle.APPLE_MUSIC, reduceAnimation = false, fullScreenCover = fullCover, movingCover = false),
+        ui = InterfaceSettings(playerStyle = PlayerStyle.MINIMAL, reduceAnimation = false, fullScreenCover = fullCover, movingCover = false),
         videoMode = videoMode, videoAvailable = true,
     )
 

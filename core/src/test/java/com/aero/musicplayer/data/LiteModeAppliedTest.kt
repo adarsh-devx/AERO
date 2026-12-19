@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data
+package com.aero.musicplayer.data
 
 import com.aero.musicplayer.data.settings.InterfaceSettings
 import com.aero.musicplayer.data.settings.liteModeApplied
@@ -9,7 +9,7 @@ import org.junit.Test
 /** Lite mode gives back the switches it turned off, as the user had them. */
 class LiteModeAppliedTest {
     @Test fun turningLiteOffRestoresTheUsersSwitches() {
-        val ui = InterfaceSettings().copy(movingCover = false, blurLyrics = false)
+        val ui = InterfaceSettings().copy(materialLook = false, coverGlow = true, movingCover = false, blurLyrics = false)
         val on = liteModeApplied(ui, true)
         assertTrue(on.liteMode)
         assertFalse(on.coverGlow)
@@ -33,7 +33,7 @@ class LiteModeAppliedTest {
         val ui = InterfaceSettings().copy(liteMode = true, reduceBlur = true, movingCover = false)
         val off = liteModeApplied(ui, false)
         assertFalse(off.liteMode)
-        assertFalse(off.reduceBlur)
+        assertTrue(off.reduceBlur)
         assertTrue(off.movingCover)
     }
 }

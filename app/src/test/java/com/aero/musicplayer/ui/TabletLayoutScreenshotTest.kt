@@ -247,7 +247,7 @@ abstract class TabletLayoutScreenshotTest(private val size: String) {
         val mixes = HomeShelf("Mixed for you", (0 until 8).map { ShelfItem("Daily Mix ${it + 1}", "Mira Solen, Ode Lark and more", cover((it + 4) % 8), null, "VLmix$it") })
         val artists = HomeShelf("Artists you follow", (0 until 8).map { ShelfItem(listOf("Mira Solen", "Ode Lark", "Tavi Rune", "The Hollow Pines")[it % 4], "Artist", cover((it + 5) % 8), null, "UCartist$it") })
         ScreenCache.put(com.aero.musicplayer.ui.home.homeCacheKey(), listOf(quick, albums, mixes, artists))
-        shoot("home") { Shell(hasSong = false) { padding -> com.aero.musicplayer.ui.home.HomeScreen(padding, actions, {}, {}, {}) } }
+        shoot("home") { Shell(hasSong = false) { padding -> com.aero.musicplayer.ui.home.HomeScreen(padding, actions, {}, {}) } }
     }
 
     @Test fun artist() {

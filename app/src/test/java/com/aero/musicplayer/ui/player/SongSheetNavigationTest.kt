@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.player
+package com.aero.musicplayer.ui.player
 
 import android.app.Application
 import androidx.activity.ComponentActivity
@@ -197,7 +197,6 @@ class SongSheetNavigationTest {
             override suspend fun musicBrainz(song: Song, durationMs: Long) = null
             override suspend fun artistPhoto(song: Song, name: String): String? = null
             override suspend fun wikipedia(song: Song) = null
-            override suspend fun lastFm(song: Song) = null
             override suspend fun platformLinks(videoId: String): Map<String, String> { asked.incrementAndGet(); kotlinx.coroutines.awaitCancellation() }
             override suspend fun deezer(song: Song, durationMs: Long): String? = "https://www.deezer.com/track/7"
             override fun artistGenre(artist: String): String? = null

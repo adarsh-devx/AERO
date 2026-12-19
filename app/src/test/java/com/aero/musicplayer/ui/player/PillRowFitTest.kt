@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.ui.player
+package com.aero.musicplayer.ui.player
 
 import android.app.Application
 import android.graphics.Bitmap
@@ -53,9 +53,9 @@ class PillRowFitTest {
         }.coroutineContext(Dispatchers.Unconfined).build())
     }
 
-    @Config(qualifiers = "w320dp-h700dp-xhdpi") @Test fun appleOnAVeryNarrowPhone() = fits(PlayerStyle.APPLE_MUSIC, "apple-320")
-    @Config(qualifiers = "w360dp-h800dp-xxhdpi") @Test fun appleOnANarrowPhone() = fits(PlayerStyle.APPLE_MUSIC, "apple-360")
-    @Config(qualifiers = "w360dp-h800dp-xxhdpi") @Test fun classicOnANarrowPhone() = fits(PlayerStyle.CLASSIC, "classic-360")
+    @Config(qualifiers = "w320dp-h700dp-xhdpi") @Test fun appleOnAVeryNarrowPhone() = fits(PlayerStyle.HALO, "apple-320")
+    @Config(qualifiers = "w360dp-h800dp-xxhdpi") @Test fun appleOnANarrowPhone() = fits(PlayerStyle.HALO, "apple-360")
+    @Config(qualifiers = "w360dp-h800dp-xxhdpi") @Test fun classicOnANarrowPhone() = fits(PlayerStyle.MINIMAL, "classic-360")
 
     private fun fits(style: PlayerStyle, name: String) {
         val song = Song("test", "Let It Happen", "Tame Impala", "https://covers.invalid/test.jpg", "7:47")
@@ -76,9 +76,9 @@ class PillRowFitTest {
         val lyrics = compose.onNodeWithContentDescription("Lyrics").fetchSemanticsNode().boundsInRoot
         val queue = compose.onNodeWithContentDescription("Queue").fetchSemanticsNode().boundsInRoot
         val buttons = buildList {
-            if (style != PlayerStyle.APPLE_MUSIC) add("Sleep timer")
+            if (style != PlayerStyle.HALO) add("Sleep timer")
             add("Audio output"); add("Comments")
-            if (style == PlayerStyle.APPLE_MUSIC) add("Listen together")
+            if (style == PlayerStyle.HALO) add("Listen together")
         }.map { compose.onNodeWithContentDescription(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot }
         save(name)
         val left = buttons.minOf { it.left }

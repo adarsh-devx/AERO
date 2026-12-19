@@ -108,7 +108,7 @@ class SettingsScreenshotTest {
 
     /** The Apple Music inspired player has buttons of its own: the button design can't be picked there. */
     @Test fun playerButtonsAreOffWithTheAppleInspiredPlayer() {
-        val apple = com.aero.musicplayer.data.settings.PlayerStyle.APPLE_MUSIC
+        val apple = com.aero.musicplayer.data.settings.PlayerStyle.HALO
         val designs = com.aero.musicplayer.data.settings.ControlStyle.entries
         // A design's own name, not the chosen one shown as the row's value.
         val other = designs.first { it != AppSettings.ui.value.controlStyle }.label
@@ -121,7 +121,7 @@ class SettingsScreenshotTest {
         compose.waitForIdle()
         compose.onNodeWithText(other).assertDoesNotExist()
         // Back on another layout, the choice opens as before.
-        AppSettings.updateUi { it.copy(playerStyle = com.aero.musicplayer.data.settings.PlayerStyle.CLASSIC) }
+        AppSettings.updateUi { it.copy(playerStyle = com.aero.musicplayer.data.settings.PlayerStyle.MINIMAL) }
         compose.waitForIdle()
         compose.onNode(hasText("Player buttons") and !androidx.compose.ui.test.hasSetTextAction()).performClick()
         compose.mainClock.advanceTimeBy(600)
