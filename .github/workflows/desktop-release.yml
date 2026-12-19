@@ -1,0 +1,185 @@
+# Builds Aero Music for Windows and attaches its installers to a GitHub release,
+# next to the Android APKs. It follows each successful Release on main (that workflow
+# publishes the release, and a release it makes sends no release event of its own), and can be run
+# by hand for a release that's already out: Actions > Desktop release > Run workflow, with its tag.
+#
+# Windows files are named for the release and architecture, e.g.
+#   Aero-Music-v1.0.0-windows-x64-setup.exe
+# Running again for the same tag replaces them.
+name: Desktop release
+
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to attach the desktop downloads to, e.g. v1.0.4
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: desktop-release-${{ github.event.inputs.tag || github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  # Which release, and the commit it was built from.
+  release:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main') }}
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.find.outputs.tag }}
+      ref: ${{ steps.find.outputs.ref }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.event.inputs.tag }}
+          fetch-depth: 0
+      - id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ github.event.inputs.tag }}
+        run: |
+          set -euo pipefail
+          tag="${INPUT_TAG:-v$(sed -n 's/^aeroVersionName=\(.*\)/\1/p' gradle.properties | tr -d '\r' | head -n 1)}"
+          if ! gh release view "$tag" > /dev/null 2>&1; then
+            echo "::notice::No release $tag to attach desktop downloads to."
+            exit 0
+          fi
+          # Release also runs on later pushes to main, skipping a version already out. Those don't
+          # rebuild a release's desktop files; running this by hand does, and replaces them.
+          if [ -z "$INPUT_TAG" ] && gh release view "$tag" --json assets -q '.assets[].name' | grep -q -- '-windows-x64-setup\.exe$'; then
+            echo "::notice::$tag already has its desktop downloads."
+            exit 0
+          fi
+          git fetch --tags --force --quiet
+          # Built from the commit the release's tag points at, so the desktop app is that version's.
+          ref="$(git rev-list -n 1 "$tag")"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
+          echo "Desktop downloads for $tag from ${ref:0:7}"
+
+  desktop:
+    needs: release
+    if: needs.release.outputs.tag != ''
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      # Signing runs when its secrets are set (see docs/security.md); without them the
+      # files are built and checksummed as before, unsigned.
+      WINDOWS_CERT_PFX_BASE64: ${{ secrets.WINDOWS_CERT_PFX_BASE64 }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.ref }}
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # The build includes the Android modules, which need the SDK to configure.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      # The sound output (desktop-compose/native/otaudio.c) is built with MinGW's gcc on Windows.
+      - name: C compiler (Windows)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+            if (Test-Path C:\mingw64\bin\gcc.exe) { "C:\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+            else { choco install mingw -y --no-progress; "C:\ProgramData\mingw64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+          }
+      - name: Installers
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon :desktop:test :desktop:packageMsi :desktop:packageExe :desktop:createDistributable
+      # The app's own launcher, signed before it goes into the portable zip.
+      - name: Sign the launcher (Windows)
+        if: runner.os == 'Windows' && env.WINDOWS_CERT_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP "cert.pfx"
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_PFX_BASE64))
+          $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter signtool.exe | Where-Object { $_.FullName -match "\\x64\\" } | Sort-Object FullName -Descending | Select-Object -First 1
+          "SIGNTOOL=$($signtool.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          "SIGN_PFX=$pfx" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $signtool.FullName sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $pfx /p $env:WINDOWS_CERT_PASSWORD "desktop-compose/build/compose/binaries/main/app/Aero Music/Aero Music.exe"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Name the files for the release
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/desktop" && mkdir -p "$out"
+          bin=desktop-compose/build/compose/binaries/main
+          cp "$bin"/msi/*.msi "$out/Aero-Music-$TAG-windows-x64.msi"
+          cp "$bin"/exe/*.exe "$out/Aero-Music-$TAG-windows-x64-setup.exe"
+          pwsh -NoProfile -Command "Compress-Archive -Path '$bin/app/Aero Music' -DestinationPath '$out/Aero-Music-$TAG-windows-x64-portable.zip'"
+          ls -la "$out"
+      - name: Sign the installers (Windows)
+        if: runner.os == 'Windows' && env.WINDOWS_CERT_PFX_BASE64 != ''
+        shell: pwsh
+        run: |
+          Get-ChildItem (Join-Path $env:RUNNER_TEMP "desktop") -Include *.msi,*.exe -Recurse | ForEach-Object {
+            & $env:SIGNTOOL sign /fd SHA256 /td SHA256 /tr http://timestamp.digicert.com /f $env:SIGN_PFX /p $env:WINDOWS_CERT_PASSWORD $_.FullName
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          Remove-Item $env:SIGN_PFX
+      # A SHA-256 beside each file, written after signing so it matches what's downloaded.
+      - name: Checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/desktop"
+          for f in Aero-Music-*; do
+            case "$f" in *.sha256|*.asc) continue ;; esac
+            if command -v sha256sum > /dev/null; then sha256sum "$f" > "$f.sha256"; else shasum -a 256 "$f" > "$f.sha256"; fi
+          done
+          cat ./*.sha256
+      - name: Attach to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$RUNNER_TEMP"/desktop/* --clobber --repo "${{ github.repository }}"
+
+  # One list of every desktop file's SHA-256, attached beside them.
+  checksums:
+    needs: [release, desktop]
+    if: needs.release.outputs.tag != ''
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ needs.release.outputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      # For the signing script and the public key the apps carry.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.ref }}
+          path: repo
+      - name: SHA256SUMS for the desktop files
+        run: |
+          set -euo pipefail
+          mkdir sums && cd sums
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "Aero-Music-$TAG-*.sha256"
+          cat ./*.sha256 | sort -k2 > "Aero-Music-$TAG-desktop-SHA256SUMS.txt"
+          cat "Aero-Music-$TAG-desktop-SHA256SUMS.txt"
+      # The signature the app checks before it runs an update (docs/desktop-updates.md).
+      - name: Sign the list for in-app updates
+        env:
+          DESKTOP_UPDATE_SIGNING_KEY: ${{ secrets.DESKTOP_UPDATE_SIGNING_KEY }}
+        run: repo/scripts/release/sign-update-sums.sh "sums/Aero-Music-$TAG-desktop-SHA256SUMS.txt" repo
+      - name: Attach the list
+        run: |
+          set -euo pipefail
+          cd sums
+          gh release upload "$TAG" Aero-Music-$TAG-desktop-SHA256SUMS.txt* --clobber --repo "${{ github.repository }}"

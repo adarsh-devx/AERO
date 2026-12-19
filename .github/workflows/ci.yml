@@ -1,0 +1,250 @@
+# Every push and pull request: build, unit tests, lint, and the release APKs.
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+    tags-ignore: ["v*"]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # UI regressions must still run when unrelated service/website checks fail.
+  android-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Library, Automix and add-on regression tests
+        run: >-
+          ./gradlew --no-daemon :core:testDebugUnitTest
+          --tests '*LikedMergeTest'
+          --tests '*SmartDownloadsTest'
+          --tests '*UnmeteredNetworkTest'
+          --tests '*DownloadManagementTest'
+          --tests '*DownloadedCopyTest'
+          --tests '*DownloadUpgradeTest'
+          --tests '*RangedFetchTest'
+          --tests '*BlendContinuityTest'
+          --tests '*AutomixPlanPropertiesTest'
+          --tests '*MixAnalysisTest'
+          --tests '*KeyAndTempoTest'
+          --tests '*AddonResolverTest'
+          --tests '*AddonHttpRulesTest'
+          --tests '*AddonRequestSlotsTest'
+          --tests '*AddonVerificationRequestTest'
+          --tests '*FirstPartyAddonAuthTest'
+          --tests '*SourcePrefetchTest'
+          --tests '*AheadLosslessTest'
+          --tests '*ExternalStreamsTest'
+          --tests '*LosslessSourceTest'
+          --tests '*UpgradeHandoffTest'
+          --tests '*PodcastParserTest'
+          --tests '*PodcastsTest'
+          --tests '*SongCommentsTest'
+      - name: Player and sign-in regression tests
+        run: >-
+          ./gradlew --no-daemon :app:testDebugUnitTest
+          --tests '*DiscordWebPolicyTest'
+          --tests '*ArtistLinkTapTest'
+          --tests '*LikedPlaylistCoverTest'
+          --tests '*TitleFlightActionsTest'
+          --tests '*PaneTransitionTest'
+          --tests '*SignInPageScreenshotTest'
+          --tests '*DiscordSignInScreenshotTest'
+          --tests '*CommentsSheetScreenshotTest'
+          --tests '*ChoiceTransitionTest'
+          --tests '*FullListCoverTest'
+          --tests '*SeekBarTouchTest'
+          --tests '*SegmentedSettingsTest'
+          --tests '*SettingsLayoutTest'
+          --tests '*ChoiceSheetScreenshotTest.pick*'
+          --tests '*ChoiceSheetScreenshotTest.backOnTheScreenClosesWithoutChoosing'
+      - name: Android lint
+        if: ${{ !cancelled() }}
+        run: ./gradlew --no-daemon :app:lintDebug
+      - name: Report UI test failures
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          totals = dict(tests=0, failures=0, errors=0, skipped=0)
+          for path in glob.glob('*/build/test-results/testDebugUnitTest/TEST-*.xml'):
+              suite = ET.parse(path).getroot()
+              for key in totals:
+                  totals[key] += int(suite.get(key, 0))
+              for case in suite.iter('testcase'):
+                  for failure in list(case.findall('failure')) + list(case.findall('error')):
+                      print(f"{case.get('classname')}.{case.get('name')}: {failure.get('message')}")
+                      print((failure.text or '')[:3000])
+          print('Android regression totals:', totals)
+          for path in glob.glob('app/build/reports/lint-results-*.txt'):
+              for line in open(path):
+                  if 'Error:' in line:
+                      print(line.rstrip())
+          PY
+      - name: UI test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-ui-reports
+          path: |
+            core/build/reports/
+            core/build/test-results/
+            app/build/reports/
+            app/build/screenshots/
+            app/build/test-results/
+          if-no-files-found: ignore
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Usage deduplication and website scripts
+        run: |
+          node --test examples/audio-addon/worker.test.mjs
+          node --test services/lossless-addon/control.test.mjs services/lossless-addon/server.test.mjs services/lossless-addon/cache.test.mjs services/lossless-addon/pool.test.mjs services/lossless-addon/usage-server.test.mjs services/lossless-addon/worker.test.mjs services/lossless-addon/control-ui.test.mjs
+          node --check services/lossless-addon/control.js
+          node --check site/download-tracking.js
+
+      - name: Package Hostinger backend
+        run: |
+          bash services/lossless-addon/vps/pack.sh hostinger-package
+          timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/aero-hostinger.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aero-hostinger
+          path: hostinger-package/
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # compileSdk 37 (InnerTubeX's AAR is built against it) and the build
+      # tools. The packages are named because the action's default list
+      # includes "tools", which the current SDK manager no longer has.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Build, unit tests and lint
+        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest :shared:jvmTest lintDebug
+
+      - name: Release build (R8 shrinking)
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" --stacktrace assembleRelease
+
+      # What the runner had left when a build fails, since packaging can fail without saying why.
+      - name: Disk and memory on failure
+        if: failure()
+        run: df -h; free -m; du -sh ~/.gradle app/build
+
+      - name: Test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            app/build/reports/
+            app/build/screenshots/
+            app/build/test-results/
+            app/build/screenshots/
+            core/build/reports/
+            core/build/test-results/
+          if-no-files-found: ignore
+
+      - name: APKs
+        uses: actions/upload-artifact@v4
+        with:
+          name: apks
+          path: |
+            app/build/outputs/apk/release/*.apk
+
+  # Aero Music's tests and Windows installers.
+  desktop:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      # The build includes the Android modules, which need the SDK to configure.
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;36.0.0 ndk;27.2.12479018 cmake;3.22.1
+      - uses: gradle/actions/setup-gradle@v4
+      # The sound output (desktop-compose/native/otaudio.c) is built with MinGW's gcc on Windows.
+      - name: C compiler (Windows)
+        shell: pwsh
+        run: |
+          if (-not (Get-Command gcc -ErrorAction SilentlyContinue)) {
+            if (Test-Path C:\mingw64\bin\gcc.exe) { "C:\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+            else { choco install mingw -y --no-progress; "C:\ProgramData\mingw64\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8 }
+          }
+      - name: Desktop tests and installers
+        shell: bash
+        env:
+          LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+          LASTFM_API_SECRET: ${{ secrets.LASTFM_API_SECRET }}
+        run: ./gradlew --no-daemon :desktop:test :desktop:packageMsi :desktop:packageExe
+      # Unzip anywhere and run Aero Music.exe: the app image, zipped.
+      - name: Portable zip
+        shell: pwsh
+        run: |
+          ./gradlew --no-daemon :desktop:createDistributable
+          New-Item -ItemType Directory -Force desktop-compose/build/compose/binaries/main/portable | Out-Null
+          Compress-Archive -Path 'desktop-compose/build/compose/binaries/main/app/Aero Music' -DestinationPath desktop-compose/build/compose/binaries/main/portable/Aero-Music-windows-x64-portable.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: |
+            desktop-compose/build/compose/binaries/main/msi/*.msi
+            desktop-compose/build/compose/binaries/main/exe/*.exe
+            desktop-compose/build/compose/binaries/main/portable/*.zip
+          if-no-files-found: error
+
+  website:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright==1.58.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/check-distribution.py
+      - run: python scripts/check-social-preview.py
+      - run: node --test scripts/check-spotify-callback.cjs
+      - run: python scripts/check-app-controls.py
+      - run: python scripts/check-website.py
+      - run: python scripts/check-room-invite.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: website-reports
+          path: website-reports/
+
