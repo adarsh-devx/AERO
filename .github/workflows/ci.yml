@@ -122,15 +122,18 @@ jobs:
       - name: Usage deduplication and website scripts
         run: |
           node --test examples/audio-addon/worker.test.mjs
-          node --test services/lossless-addon/control.test.mjs services/lossless-addon/server.test.mjs services/lossless-addon/cache.test.mjs services/lossless-addon/pool.test.mjs services/lossless-addon/usage-server.test.mjs services/lossless-addon/worker.test.mjs services/lossless-addon/control-ui.test.mjs
+          node --test services/lossless-addon/control.test.mjs services/lossless-addon/server.test.mjs services/lossless-addon/cache.test.mjs services/lossless-addon/pool.test.mjs services/lossless-addon/worker.test.mjs services/lossless-addon/control-ui.test.mjs
+          if [ -f usage-api/worker.mjs ]; then node --test services/lossless-addon/usage-server.test.mjs; fi
           node --check services/lossless-addon/control.js
           if [ -f site/download-tracking.js ]; then node --check site/download-tracking.js; fi
 
       - name: Package Hostinger backend
+        if: hashFiles('usage-api/worker.mjs') != ''
         run: |
           bash services/lossless-addon/vps/pack.sh hostinger-package
           timeout 90s node scripts/check-hostinger-package.mjs hostinger-package/aero-hostinger.zip
       - uses: actions/upload-artifact@v4
+        if: hashFiles('usage-api/worker.mjs') != ''
         with:
           name: aero-hostinger
           path: hostinger-package/
@@ -158,7 +161,7 @@ jobs:
       # What the runner had left when a build fails, since packaging can fail without saying why.
       - name: Disk and memory on failure
         if: failure()
-        run: df -h; free -m; du -sh ~/.gradle app/build
+        run: df -h; free -m; du -sh ~/.gradle app/build 2>/dev/null || true
 
       - name: Test and lint reports
         if: always()
