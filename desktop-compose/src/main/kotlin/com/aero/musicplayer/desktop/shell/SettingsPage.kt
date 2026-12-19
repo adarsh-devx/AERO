@@ -1,0 +1,637 @@
+package com.aero.musicplayer.desktop
+
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
+import com.aero.musicplayer.ui.components.FocusRing
+import com.aero.musicplayer.ui.components.glass
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.animation.togetherWith
+import androidx.compose.ui.semantics.heading
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import com.aero.musicplayer.ui.theme.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.horizontalScroll
+import dev.chrisbanes.haze.hazeSource
+import com.aero.musicplayer.core.BuildConfig
+import com.aero.musicplayer.data.settings.AppFont
+import com.aero.musicplayer.data.settings.AppSettings
+import com.aero.musicplayer.data.settings.EQ_BANDS_HZ
+import com.aero.musicplayer.data.settings.EqPreset
+import com.aero.musicplayer.data.settings.PlayerBackground
+import com.aero.musicplayer.data.settings.PlayerMotion
+import com.aero.musicplayer.data.settings.SEED_COLORS
+import com.aero.musicplayer.data.settings.TextWeight
+import com.aero.musicplayer.data.settings.ThemeMode
+import kotlinx.coroutines.launch
+
+/** The groups of settings, down the list at the left (or across the top on a narrow window). */
+private enum class Group(val label: String, val colour: Color) {
+    LOOK("Appearance", Color(0xFF8E5BD8)),
+    PLAYBACK("Playback", Color(0xFF2FA84F)),
+    SOURCES("Audio sources", Color(0xFFE5483A)),
+    SOUND("Equalizer", Color(0xFFF08A24)),
+    LYRICS("Lyrics", Color(0xFFD6337A)),
+    ACCOUNTS("Accounts", Color(0xFF3478F6)),
+    ABOUT("About", Color(0xFF636366)),
+}
+
+/** Each group's glyph, white on its colour, as a Mac's System Settings list has them. */
+private val Group.icon: androidx.compose.ui.graphics.vector.ImageVector get() = when (this) {
+    Group.LOOK -> Glyph.Palette
+    Group.PLAYBACK -> Glyph.Play
+    Group.SOURCES -> Glyph.AudioLines
+    Group.SOUND -> Glyph.Sliders
+    Group.LYRICS -> Glyph.Lyrics
+    Group.ACCOUNTS -> Glyph.Link
+    Group.ABOUT -> Glyph.Info
+}
+
+/**
+ * The words each group's rows are known by, for Settings' search: their names, what they're
+ * about and the words someone might look for them by. A group is found when its name or any of
+ * these holds what's typed.
+ */
+private val Group.keywords: String get() = when (this) {
+    Group.LOOK -> "language locale theme system dark mode accent font outfit serif monospace text weight bold"
+    Group.PLAYBACK -> "autoplay queue output device speakers headphones crossfade even out loudness normalization volume level " +
+        "bit-perfect lossless exclusive flac speed tempo sleep timer"
+    Group.SOURCES -> "audio sources youtube jiosaavn lossless add-ons addons flac manifest source quality nep tune bridge"
+    Group.SOUND -> "equalizer eq preset bands bass treble preamp balance sound"
+    Group.LYRICS -> "lyrics word-by-word synced karaoke sources lrclib lrc kugou netease musixmatch better lyrics simpmusic paxsenix youtube captions"
+    Group.ACCOUNTS -> "accounts integrations connect devices handoff phone pair youtube music sign in sign out google " +
+        "lead with the song"
+    Group.ABOUT -> "about version updates check for updates download install release saved sign-ins keyring vault source code github community " +
+        "android phone tv web player website privacy policy"
+}
+
+private fun Group.matches(query: String) = query.isBlank() || label.lowercase().contains(query) || keywords.contains(query)
+
+/** What's typed in Settings' search, lower-cased; the rows whose words hold it are lit. */
+internal val LocalSettingsQuery = androidx.compose.runtime.compositionLocalOf { "" }
+
+/** True inside a pane, whose title already names the group: the group's own heading is left out. */
+private val LocalInPane = androidx.compose.runtime.compositionLocalOf { false }
+
+/**
+ * Settings, laid out as a Mac's System Settings: on a wide window the groups in a list at the
+ * left under a search field, each with its glyph on a tile of its colour, and the chosen group's
+ * pane beside it, its sections inset cards of rows under clear headings. On a narrow window the
+ * groups are a row of choices over the pane. Typing in the search field lists the groups that
+ * hold what's typed and shows them all, the matching rows lit; picking a group clears it.
+ * [start] opens on a group by name and [startQuery] with a search, for pictures.
+ */
+@Composable
+internal fun SettingsPage(start: String? = null, startQuery: String = "") {
+    var picked by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(start ?: Group.LOOK.name) }
+    var query by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startQuery) }
+    val group = Group.entries.firstOrNull { it.name == picked } ?: Group.LOOK
+    val q = query.trim().lowercase()
+    val found = remember(q) { Group.entries.filter { it.matches(q) } }
+    val top = LocalPageTop.current
+    val still = stillMotion()
+    // Asked for from the account menu: the Accounts pane.
+    val toAccounts by ChromeSettingsJump.accounts.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(toAccounts) {
+        if (toAccounts) { ChromeSettingsJump.accounts.value = false; query = ""; picked = Group.ACCOUNTS.name }
+    }
+    // Asked for from the update banner: the About pane.
+    val toAbout by ChromeSettingsJump.about.collectAsState()
+    androidx.compose.runtime.LaunchedEffect(toAbout) {
+        if (toAbout) { ChromeSettingsJump.about.value = false; query = ""; picked = Group.ABOUT.name }
+    }
+    val pick: (Group) -> Unit = { picked = it.name; query = "" }
+    val pane = @Composable { modifier: Modifier, gutter: androidx.compose.ui.unit.Dp, padTop: androidx.compose.ui.unit.Dp ->
+        androidx.compose.animation.AnimatedContent(
+            if (q.isBlank()) group.name else "?$q",
+            transitionSpec = { androidx.compose.animation.fadeIn(Timing.spec(Timing.CONTROL, still)) togetherWith androidx.compose.animation.fadeOut(Timing.spec(90, still)) },
+            label = "settings pane", modifier = modifier,
+        ) { shown ->
+            val list = androidx.compose.foundation.lazy.rememberLazyListState()
+            androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQuery provides q, LocalInPane provides true) {
+                androidx.compose.foundation.lazy.LazyColumn(
+                    state = list,
+                    contentPadding = PaddingValues(start = gutter, end = gutter, top = padTop, bottom = LocalPageBottom.current + 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxSize(),
+                ) {
+                    val groups = if (shown.startsWith("?")) found else listOf(group)
+                    if (groups.isEmpty()) item(key = "none") {
+                        PageEmpty(Glyph.SearchOff, "No results", "Nothing in Settings matches â€œ${query.trim()}â€.")
+                    }
+                    groups.forEachIndexed { i, g ->
+                        item(key = "head:$g") {
+                            Row(
+                                Modifier.widthIn(max = PANE).fillMaxWidth().padding(top = if (i == 0) 0.dp else 26.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                GroupTile(g, 30.dp)
+                                Spacer(Modifier.width(12.dp))
+                                Text(g.label, style = Type.title1, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+                            }
+                        }
+                        item(key = g) {
+                            // A group found by its own name shows as it is; one found by its rows lights them.
+                            val lit = if (g.label.lowercase().contains(q)) "" else q
+                            Box(Modifier.widthIn(max = PANE).fillMaxWidth()) { androidx.compose.runtime.CompositionLocalProvider(LocalSettingsQuery provides lit) {
+                                when (g) {
+                                    Group.LOOK -> AppearanceSection()
+                                    Group.PLAYBACK -> PlaybackSection()
+                                    Group.SOURCES -> SourcesSection()
+                                    Group.SOUND -> EqualizerSection()
+                                    Group.LYRICS -> LyricsSection()
+                                    Group.ACCOUNTS -> AccountSection {  }
+                                    Group.ABOUT -> AboutSection()
+                                }
+                            } }
+                        }
+                    }
+                }
+                Box(Modifier.fillMaxSize()) { PageScrollbar(list, top = 0.dp) }
+            }
+        }
+    }
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 760.dp
+        if (wide) {
+            Row(Modifier.fillMaxSize()) {
+                // The list of groups, which stays put while the pane beside it scrolls.
+                Column(Modifier.width(SIDE).fillMaxHeight().padding(top = top + 18.dp, start = 18.dp, end = 14.dp)) {
+                    Text("Settings", style = Type.largeTitle, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(start = 4.dp, bottom = 14.dp).semantics { heading() })
+                    PageSearchField(query, { query = it }, "Search settings", Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(12.dp))
+                    Column(
+                        Modifier.weight(1f).verticalScroll(rememberScrollState()).selectableGroup(),
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        found.forEach { g -> SideGroup(g, current = q.isBlank() && g == group) { pick(g) } }
+                        if (found.isEmpty()) Text("No groups match", style = Type.callout, color = Ink.secondary, modifier = Modifier.padding(start = 8.dp, top = 6.dp))
+                    }
+                }
+                Box(Modifier.padding(top = top).width(1.dp).fillMaxHeight().background(Ink.hairline))
+                pane(Modifier.weight(1f).fillMaxHeight(), 32.dp, top + 26.dp)
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxWidth().padding(top = top + 16.dp, start = 24.dp, end = 24.dp)) {
+                    Text("Settings", style = Type.largeTitle, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.semantics { heading() })
+                    PageSearchField(query, { query = it }, "Search settings", Modifier.padding(top = 12.dp).fillMaxWidth())
+                }
+                // The groups as a row of choices, sliding sideways when they don't fit.
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 12.dp).selectableGroup(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    found.forEach { g -> GroupChip(g, q.isBlank() && g == group) { pick(g) } }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Ink.hairline))
+                pane(Modifier.weight(1f).fillMaxWidth(), 24.dp, 20.dp)
+            }
+        }
+    }
+}
+
+/** A group's glyph, white on a rounded tile of its colour. */
+@Composable
+private fun GroupTile(g: Group, size: androidx.compose.ui.unit.Dp = 22.dp) {
+    Box(Modifier.size(size).clip(RoundedCornerShape(size * 0.27f)).background(g.colour), contentAlignment = Alignment.Center) {
+        Icon(g.icon, null, Modifier.size(size * 0.6f), tint = Color.White)
+    }
+}
+
+/** One group in the list: its tile and name, 32dp; the one showing on a soft neutral pill, a faint fill under the pointer. */
+@Composable
+private fun SideGroup(g: Group, current: Boolean, onClick: () -> Unit) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val fill by androidx.compose.animation.animateColorAsState(
+        when { current -> Ink.selected; hovered -> Ink.hover; else -> Color.Transparent },
+        tween(Timing.HOVER), label = "sideGroup",
+    )
+    Row(
+        Modifier.fillMaxWidth().height(32.dp).clip(Radius.medium).background(fill)
+            .hoverable(hover).selectable(current, hover, FocusRing(Radius.medium), role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GroupTile(g)
+        Spacer(Modifier.width(10.dp))
+        Text(g.label, style = if (current) Type.bodyEmph else Type.body, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+    }
+}
+
+/** A group as a choice in the narrow window's row: its tile and name on a soft fill, the one showing on a stronger one. */
+@Composable
+private fun GroupChip(g: Group, current: Boolean, onClick: () -> Unit) {
+    val hover = remember { MutableInteractionSource() }
+    val hovered by hover.collectIsHoveredAsState()
+    val fill by androidx.compose.animation.animateColorAsState(
+        when { current -> Ink.selected; hovered -> Ink.controlHover; else -> Ink.control }, tween(Timing.HOVER), label = "group chip",
+    )
+    Row(
+        Modifier.height(30.dp).clip(Radius.medium).background(fill)
+            .hoverable(hover).selectable(current, hover, FocusRing(Radius.medium), role = Role.Tab, onClick = onClick)
+            .padding(start = 5.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GroupTile(g, 20.dp)
+        Spacer(Modifier.width(7.dp))
+        Text(g.label, style = if (current) Type.calloutEmph else Type.callout, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, softWrap = false)
+    }
+}
+
+/** The list of groups beside the pane on a wide window, and how wide the pane's column grows. */
+private val SIDE = 236.dp
+private val PANE = 720.dp
+
+/**
+ * A section of settings: its rows on an inset card with hairlines between them, and an optional
+ * note under the card. Inside a pane the group's title already heads it.
+ */
+@Composable
+internal fun Section(title: String, footer: String? = null, content: @Composable () -> Unit) {
+    Sections(title) {
+        RowsCard(content = content)
+        footer?.let { CardFooter(it) }
+    }
+}
+
+/** A group with more than one card, under its name (left out inside a pane, which names it already). */
+@Composable
+internal fun Sections(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        if (!LocalInPane.current) Text(
+            title, style = Type.headline, color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp).semantics { heading() },
+        )
+        content()
+    }
+}
+
+/**
+ * A setting and its switch, stacked as the phone's lists have them. Settings itself draws its
+ * switches as [ToggleRow]s now; this stays for the pages that still use it (Listen Together).
+ */
+@Composable
+internal fun SwitchRow(title: String, summary: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(Radius.medium).toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = Type.body)
+            summary?.let { Text(it, style = Type.callout, color = Ink.secondary) }
+        }
+        Spacer(Modifier.width(12.dp))
+        WebSwitch(checked)
+    }
+}
+
+@Composable
+private fun PlaybackSection() {
+    val playback by AppSettings.playback.collectAsState()
+    val sound by AppSettings.sound.collectAsState()
+    val sleep by Player.sleep.collectAsState()
+    val bitPerfect by AudioDevices.bitPerfect.collectAsState()
+    Section("Playback") {
+        ToggleRow("Autoplay", "When the queue ends, keep going with similar songs", playback.autoplay, AppSettings::setAutoplay)
+        OutputDeviceRow()
+        MenuRow(
+            "Crossfade", detail = "Off, each song starts on the sample after the last one ends",
+            choices = listOf(0, 2, 4, 6, 8, 10, 12), selected = playback.crossfadeSeconds.coerceIn(0, 12),
+            label = { if (it == 0) "Off" else "$it s" },
+        ) { s -> AppSettings.updatePlayback { it.copy(crossfadeSeconds = s) } }
+        ToggleRow(
+            "Even out loudness", "Brings YouTube songs to one level, using YouTube's own measure of each",
+            playback.loudnessNormalization, { on -> AppSettings.updatePlayback { it.copy(loudnessNormalization = on) } },
+        )
+        if (playback.loudnessNormalization) {
+            MenuRow(
+                "Level", choices = com.aero.musicplayer.data.settings.VolumeLevel.entries, selected = playback.volumeLevel,
+                label = { it.label }, summary = { it.summary },
+            ) { level -> AppSettings.updatePlayback { it.copy(volumeLevel = level) } }
+        }
+        ToggleRow(
+            "Bit-perfect lossless",
+            if (NativeAudio.exclusiveSupported) "An add-on's FLAC goes to the device at its own rate and depth, with the device to itself. No equalizer, crossfade or levelling on it"
+            else "An add-on's FLAC goes to the device at its own rate and depth. No equalizer, crossfade or levelling on it",
+            bitPerfect, AudioDevices::setBitPerfect,
+        )
+        SliderRow(
+            "Speed", sound.speed, 0.5f..2f, "%.2fÃ—".format(sound.speed),
+            reset = if (sound.speed != 1f) ({ AppSettings.updateSound { it.copy(speed = 1f) } }) else null,
+        ) { v -> AppSettings.updateSound { it.copy(speed = (v * 20).toInt() / 20f) } }
+        SleepRow(sleep)
+    }
+}
+
+/** The sleep timer's choices, as the phone's: off, a number of minutes, or the end of the song. */
+private val SLEEP_MINUTES = listOf(15, 30, 45, 60, 90)
+
+/** The sleep timer as a row with its choices in a menu, as the web's selects. */
+@Composable
+private fun SleepRow(sleep: Player.Sleep?) {
+    // 0 is off, -1 the end of the song, anything else minutes.
+    val current = when (sleep) {
+        null -> 0
+        Player.Sleep.EndOfSong -> -1
+        is Player.Sleep.At -> sleep.minutes
+    }
+    MenuRow(
+        "Sleep timer", detail = null,
+        choices = listOf(0) + SLEEP_MINUTES + -1, selected = current,
+        label = { when (it) { 0 -> "Off"; -1 -> "End of song"; else -> "$it min" } },
+    ) { m ->
+        when (m) {
+            0 -> Player.sleepIn(null)
+            -1 -> Player.sleepAtEndOfSong()
+            else -> Player.sleepIn(m)
+        }
+    }
+}
+
+/** Off, a choice of minutes, or the end of the song, as the phone's sleep timer offers. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SleepChips(sleep: Player.Sleep?) {
+    Column {
+        Text("Sleep timer", style = Type.headline)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 8.dp)) {
+            Chip("Off", sleep == null) { Player.sleepIn(null) }
+            SLEEP_MINUTES.forEach { m ->
+                Chip("$m min", (sleep as? Player.Sleep.At)?.minutes == m) { Player.sleepIn(m) }
+            }
+            Chip("End of song", sleep == Player.Sleep.EndOfSong) { Player.sleepAtEndOfSong() }
+        }
+    }
+}
+
+@Composable
+private fun EqualizerSection() {
+    val eq by AppSettings.equalizer.collectAsState()
+    Section("Equalizer") {
+        ToggleRow("Equalizer", "Fifteen bands from 25 Hz to 16 kHz, with the phone's presets", eq.enabled, { on ->
+            AppSettings.updateEqualizer { it.copy(enabled = on) }
+        })
+        // The bands that match no preset read as Custom; picking a preset turns the equalizer on, as before.
+        MenuRow(
+            "Preset", choices = EqPreset.entries, selected = EqPreset.entries.firstOrNull { it.bands == eq.bands },
+            label = { it?.label ?: "Custom" }, summary = { it?.summary?.takeIf(String::isNotBlank) },
+        ) { p -> if (p != null) AppSettings.updateEqualizer { it.copy(enabled = true, bands = p.bands) } }
+        Row(
+            Modifier.hairline(TEXT_INSET).fillMaxWidth().height(236.dp).padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            EQ_BANDS_HZ.forEachIndexed { i, hz ->
+                val name = if (hz >= 1000f) "${(hz / 1000).let { if (it % 1f == 0f) it.toInt().toString() else "%.1f".format(it) }}k" else hz.toInt().toString()
+                Column(Modifier.weight(1f).fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("%+.0f".format(eq.bands.getOrElse(i) { 0f }), style = rowDetailStyle().copy(fontSize = 11.sp), color = inkSecondary())
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        WebSlider(
+                            eq.bands.getOrElse(i) { 0f }, -12f..12f, "$name Hz",
+                            { v -> AppSettings.updateEqualizer { e -> e.copy(enabled = true, bands = e.bands.toMutableList().also { b -> b[i] = (v * 2).toInt() / 2f }) } },
+                            Modifier.vertical().fillMaxWidth(),
+                        )
+                    }
+                    Text(name, style = rowDetailStyle().copy(fontSize = 11.sp), color = MaterialTheme.colorScheme.onSurface)
+                }
+            }
+        }
+        SliderRow(
+            "Preamp", eq.preampDb, -12f..6f, "%+.1f dB".format(eq.preampDb),
+            detail = "Lifts or lowers everything before the bands; boosts are taken back off so nothing clips",
+            reset = if (eq.preampDb != 0f) ({ AppSettings.updateEqualizer { it.copy(preampDb = 0f) } }) else null,
+        ) { v -> AppSettings.updateEqualizer { it.copy(preampDb = (v * 2).toInt() / 2f) } }
+        SliderRow("Bass", eq.bassDb, -12f..12f, "%+.1f dB".format(eq.bassDb)) { v -> AppSettings.updateEqualizer { it.copy(bassDb = (v * 10).toInt() / 10f) } }
+        SliderRow("Treble", eq.trebleDb, -12f..12f, "%+.1f dB".format(eq.trebleDb)) { v -> AppSettings.updateEqualizer { it.copy(trebleDb = (v * 10).toInt() / 10f) } }
+        SliderRow("Balance", eq.balance, -1f..1f, "%+.2f".format(eq.balance)) { v -> AppSettings.updateEqualizer { it.copy(balance = (v * 10).toInt() / 10f) } }
+    }
+}
+
+/** A slider stood on its end, low at the bottom. */
+private fun Modifier.vertical() = graphicsLayer {
+    rotationZ = 270f
+    transformOrigin = TransformOrigin(0f, 0f)
+}.layout { measurable, constraints ->
+    val placeable = measurable.measure(
+        Constraints(minWidth = constraints.minHeight, maxWidth = constraints.maxHeight, minHeight = constraints.minWidth, maxHeight = constraints.maxWidth),
+    )
+    layout(placeable.height, placeable.width) { placeable.place(-placeable.width, 0) }
+}
+
+@Composable
+private fun LyricsSection() {
+    val lyrics by AppSettings.lyrics.collectAsState()
+    Sections("Lyrics") {
+        RowsCard {
+            ToggleRow("Prefer word-by-word lyrics", "Keep looking past line-synced lyrics for ones timed word by word", lyrics.preferWordSynced, { on ->
+                AppSettings.updateLyrics { it.copy(preferWordSynced = on) }
+            })
+        }
+        CardHeading("Sources")
+        RowsCard {
+            val order = lyrics.ordered
+            order.forEachIndexed { i, entry ->
+                // The whole row turns the source on or off; the arrows beside the switch move it.
+                ToggleRow(
+                    entry.source.label, entry.source.summary, entry.enabled,
+                    { on -> AppSettings.updateLyrics { l -> l.copy(sources = l.ordered.map { if (it.source == entry.source) it.copy(enabled = on) else it }) } },
+                    leading = { Text("${i + 1}", style = rowDetailStyle().copy(fontWeight = FontWeight.SemiBold), color = inkTertiary()) },
+                    leadingSize = 18.dp,
+                    extra = {
+                        SmallIconButton(Glyph.ChevronUp, "Move ${entry.source.label} up", enabled = i > 0) { move(i, -1) }
+                        SmallIconButton(Glyph.ChevronDown, "Move ${entry.source.label} down", enabled = i < order.lastIndex) { move(i, 1) }
+                    },
+                )
+            }
+        }
+        CardFooter("Asked all at once, and chosen between in this order.")
+    }
+}
+
+private fun move(i: Int, by: Int) = AppSettings.updateLyrics { l ->
+    val list = l.ordered.toMutableList()
+    val j = (i + by).coerceIn(list.indices)
+    list.add(j, list.removeAt(i))
+    l.copy(sources = list)
+}
+
+@Composable
+private fun AppearanceSection() {
+    val theme by AppSettings.theme.collectAsState()
+    val ui by AppSettings.ui.collectAsState()
+    Sections("Appearance") {
+        RowsCard {
+            MenuRow(
+                "Language",
+                choices = com.aero.musicplayer.i18n.Tr.CHOICES,
+                selected = com.aero.musicplayer.i18n.Tr.CHOICES.firstOrNull { it.tag == com.aero.musicplayer.i18n.Tr.language } ?: com.aero.musicplayer.i18n.Tr.CHOICES.first(),
+                label = { it.label },
+            ) { choice -> com.aero.musicplayer.i18n.Tr.select(choice.tag) }
+            SegmentedRow(
+                "Theme",
+                choices = listOf(ThemeMode.SYSTEM, ThemeMode.DARK),
+                selected = if (theme.mode == ThemeMode.LIGHT) ThemeMode.SYSTEM else theme.mode,
+                label = { it.label },
+            ) { v -> AppSettings.updateTheme { it.copy(mode = v) } }
+            AccentRow(theme.seedColor)
+            // The first choice is Outfit here, Aero's own typeface, rather than the system's own sans.
+            // The phone's separate Outfit choice is the same face, so it shows as this one.
+            SegmentedRow(
+                "Font", choices = listOf(AppFont.SYSTEM, AppFont.SERIF, AppFont.MONO),
+                selected = if (theme.font == AppFont.OUTFIT || theme.font == AppFont.CUSTOM) AppFont.SYSTEM else theme.font,
+                label = { if (it == AppFont.SYSTEM) "Outfit" else it.label },
+            ) { v -> AppSettings.updateTheme { it.copy(font = v) } }
+            SegmentedRow("Text weight", choices = TextWeight.entries, selected = theme.textWeight, label = { it.label }) { v -> AppSettings.updateTheme { it.copy(textWeight = v) } }
+        }
+    }
+}
+
+/** The accent colours, named for screen readers in the order the phone lists them. */
+private val ACCENT_NAMES = listOf("Red", "Amber", "Yellow", "Green", "Teal", "Sky", "Indigo", "Purple", "Pink", "Brown")
+
+/** The accent swatches, as the web's accent picker: the name above, round swatches under it, the chosen one ringed and ticked. */
+@Composable
+private fun AccentRow(chosen: Int) {
+    val still = AppSettings.ui.collectAsState().value.reduceAnimation
+    Column(Modifier.hairline(TEXT_INSET).fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 13.dp, bottom = 16.dp)) {
+        Text("Accent", style = rowTitleStyle())
+        Row(
+            Modifier.padding(top = 12.dp).selectableGroup().semantics { contentDescription = "Accent" },
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            SEED_COLORS.forEachIndexed { i, c ->
+                val on = chosen == c
+                val colour = Color(c)
+                val source = remember { MutableInteractionSource() }
+                val hovered by source.collectIsHoveredAsState()
+                val grow by animateFloatAsState(if (hovered && !still) 1.08f else 1f, if (still) snap() else tween(200), label = "swatch")
+                Box(
+                    Modifier.size(36.dp).scale(grow)
+                        .then(if (on) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) else Modifier)
+                        .padding(3.dp).clip(CircleShape).background(colour).hoverable(source)
+                        .selectable(on, source, FocusRing(CircleShape), role = Role.RadioButton) { AppSettings.updateTheme { it.copy(seedColor = c) } }
+                        .semantics { contentDescription = ACCENT_NAMES.getOrElse(i) { "Accent ${i + 1}" } },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (on) Icon(Glyph.Check, null, Modifier.size(16.dp), tint = inkOn(colour))
+                }
+            }
+        }
+    }
+}
+
+/** About: the app, its builds, links and legal. */
+@Composable
+private fun AboutSection() {
+    val links = androidx.compose.ui.platform.LocalUriHandler.current
+    // Read so a configuration pushed from the dashboard redraws these links.
+    com.aero.musicplayer.data.config.RemoteConfig.state.collectAsState().value
+    val config = com.aero.musicplayer.data.config.RemoteConfig.current
+    Section("About", footer = "Aero is free and open source. Report bugs, suggest features and share the add-ons you build.") {
+        SettingRow(
+            "Aero ${BuildConfig.VERSION_NAME} for computers",
+            detail = "Settings and playlists are kept in ${appContext.getFilesDir().parentFile.absolutePath}.",
+            leading = { androidx.compose.foundation.Image(rememberLogo(Logo.APP), null, Modifier.size(28.dp).clip(RoundedCornerShape(9.dp))) },
+        )
+        SavedSignInsRow()
+        UpdateAndUsageRows()
+        listOf(
+            Triple("Source code", "GitHub", config.github) to (Glyph.Code to Color(0xFF24292F)),
+            Triple("Aero for Android", "Download", "${config.github.trimEnd('/')}/releases/latest") to (Glyph.Phone to Color(0xFF2FA84F)),
+        ).plus(
+            // The website and social accounts, each only when the dashboard sets it.
+            config.socials.map { (key, url) -> Triple(SOCIAL_NAMES[key] ?: key, null, url) to (Glyph.ArrowUpRight to Color(0xFF55575E)) },
+        ).forEach { (link, look) ->
+            val (title, value, url) = link
+            val (icon, colour) = look
+            SettingRow(
+                title,
+                leading = { if (icon != null) IconTile(icon, colour) else IconTile(Glyph.Globe, colour) },
+                onClick = { runCatching { links.openUri(url) } },
+                role = Role.Button,
+            ) {
+                value?.let { Text(it, style = rowDetailStyle().copy(fontSize = 14.sp), color = inkSecondary()) }
+                Icon(Glyph.ArrowUpRight, "Opens in your browser", Modifier.size(16.dp), tint = inkTertiary())
+            }
+        }
+    }
+}
+
+/** Where the sound goes: the system's default, or a device of this computer's, picked from a menu that's read afresh each time it opens. */
+@Composable
+private fun OutputDeviceRow() {
+    val selected by AudioDevices.selected.collectAsState()
+    var devices by remember { mutableStateOf(emptyList<AudioDevices.Device>()) }
+    val scope = rememberCoroutineScope()
+    androidx.compose.runtime.LaunchedEffect(Unit) { devices = AudioDevices.read() }
+    MenuRow(
+        "Output device",
+        choices = listOf("") + devices.map { it.name }.filter { it.isNotBlank() },
+        selected = selected,
+        detail = AudioBus.description,
+        label = { it.ifBlank { "The system's default" } },
+        summary = { name -> devices.firstOrNull { it.name == name }?.description?.takeIf { it.isNotBlank() && it != name } },
+        onOpen = { scope.launch { devices = AudioDevices.read() } },
+    ) { AudioDevices.select(it) }
+}
+
+private val SOCIAL_NAMES = mapOf("x" to "X", "instagram" to "Instagram", "youtube" to "YouTube", "reddit" to "Reddit")
+
