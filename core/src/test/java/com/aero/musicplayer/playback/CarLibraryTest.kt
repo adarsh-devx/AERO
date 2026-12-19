@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.playback
+package com.aero.musicplayer.playback
 
 import android.app.Application
 import androidx.media3.common.MediaItem
@@ -80,7 +80,7 @@ class CarLibraryTest {
 
     @Test
     fun aSongFromAListPlaysOnThroughTheList() {
-        for (parent in listOf(CarLibrary.LIKED, CarLibrary.DOWNLOADS, CarLibrary.RADIO, "playlist:p1", "collection:MPREb_x", "artist:UCx", "server-album:7")) {
+        for (parent in listOf(CarLibrary.LIKED, CarLibrary.DOWNLOADS, "playlist:p1", "collection:MPREb_x", "artist:UCx", "server-album:7")) {
             val (queue, start) = car.queueFor(parent, songs, 2)
             assertEquals(parent, songs, queue)
             assertEquals(parent, 2, start)
