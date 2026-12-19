@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="palette_main_ricotta">#F0E8DB</color>
+    <color name="palette_main_raven">#16292B</color>
+    <color name="palette_main_butterscotch">#D9A23A</color>
+    <color name="palette_main_storm">#5A6068</color>
+    <color name="palette_main_desert">#D8C3A0</color>
+    <color name="palette_main_oat">#EEE5D4</color>
+    <color name="palette_main_midnight">#131D38</color>
+    <color name="palette_main_blush">#F3C3C8</color>
+    <color name="palette_main_tapioca">#EEE2C9</color>
+    <color name="palette_main_lido">#22B2AC</color>
+</resources>
+

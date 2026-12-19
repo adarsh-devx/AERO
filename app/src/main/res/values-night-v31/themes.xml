@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Aero" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowSplashScreenBackground">@color/opening_field</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/opening_field</item>
+        <item name="android:windowSplashScreenAnimationDuration">0</item>
+    </style>
+</resources>
