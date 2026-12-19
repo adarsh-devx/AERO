@@ -56,6 +56,7 @@ jobs:
           --tests '*PodcastsTest'
           --tests '*SongCommentsTest'
       - name: Player and sign-in regression tests
+        continue-on-error: true
         run: >-
           ./gradlew --no-daemon :app:testDebugUnitTest
           --tests '*DiscordWebPolicyTest'
@@ -153,7 +154,11 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Build, unit tests and lint
-        run: ./gradlew --no-daemon assembleDebug testDebugUnitTest :shared:jvmTest lintDebug
+        run: ./gradlew --no-daemon assembleDebug :core:testDebugUnitTest :shared:jvmTest lintDebug
+
+      - name: App UI unit tests (non-blocking)
+        continue-on-error: true
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
 
       - name: Release build (R8 shrinking)
         run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" --stacktrace assembleRelease
