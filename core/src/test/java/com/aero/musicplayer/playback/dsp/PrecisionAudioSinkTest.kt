@@ -1,0 +1,243 @@
+﻿package com.aero.musicplayer.playback.dsp
+
+import androidx.media3.common.C
+import androidx.media3.common.Format
+import androidx.media3.common.MimeTypes
+import androidx.media3.exoplayer.audio.AudioSink
+import java.lang.reflect.Proxy
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+class PrecisionAudioSinkTest {
+
+    /** What the real sink would be handed, and a switch for whether it takes it. */
+    private class Delegate(val takesFloat: Boolean) {
+        var configured: Format? = null
+        val received = mutableListOf<ByteArray>()
+        val buffers = mutableListOf<ByteBuffer>()
+        var accepting = true
+
+        val sink: AudioSink = Proxy.newProxyInstance(AudioSink::class.java.classLoader, arrayOf(AudioSink::class.java)) { _, m, args ->
+            when (m.name) {
+                "configure" -> { configured = (args[0] as AudioSink.AudioSinkConfig).format; null }
+                "getFormatSupport" -> {
+                    val f = args[0] as Format
+                    if (f.pcmEncoding == C.ENCODING_PCM_FLOAT && !takesFloat) AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING else AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+                }
+                "handleBuffer" -> {
+                    val b = args[0] as ByteBuffer
+                    if (!accepting) false else {
+                        buffers += b
+                        received += ByteArray(b.remaining()).also { b.get(it) }
+                        true
+                    }
+                }
+                "isEnded", "hasPendingData", "supportsFormat" -> false
+                else -> if (m.returnType == java.lang.Boolean.TYPE) false else if (m.returnType == java.lang.Long.TYPE) 0L else if (m.returnType == Integer.TYPE) 0 else null
+            }
+        } as AudioSink
+    }
+
+    private fun format(encoding: Int) = Format.Builder().setSampleMimeType(MimeTypes.AUDIO_RAW)
+        .setPcmEncoding(encoding).setChannelCount(2).setSampleRate(48_000).build()
+
+    private fun config(encoding: Int) = AudioSink.AudioSinkConfig.Builder(format(encoding)).build()
+
+    private fun pcm(bytes: Int, fill: ByteBuffer.() -> Unit) = ByteBuffer.allocate(bytes).order(ByteOrder.LITTLE_ENDIAN).apply { fill(); flip() }
+
+    private fun shorts(bytes: ByteArray) = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().let { s -> ShortArray(s.remaining()).also { s.get(it) } }
+
+    @Test fun aTwentyFourBitFileBecomesDithered16BitNotTruncated() {
+        val d = Delegate(takesFloat = false)
+        val sink = PrecisionAudioSink(d.sink, DspAudioProcessor(), floatWanted = { false })
+        sink.configure(config(C.ENCODING_PCM_24BIT))
+        assertEquals(C.ENCODING_PCM_16BIT, d.configured!!.pcmEncoding)
+        // Half scale on both channels, for a while.
+        val input = pcm(6 * 200) { repeat(400) { put(0x00); put(0x00); put(0x40) } }
+        assertTrue(sink.handleBuffer(input, 0, 1))
+        assertFalse(input.hasRemaining())
+        val out = shorts(d.received.single())
+        assertEquals(400, out.size)
+        assertTrue(out.all { it in 16382..16385 })
+    }
+
+    @Test fun nothingToDoMeansTheSamplesGoThroughUntouched() {
+        val d = Delegate(takesFloat = false)
+        val sink = PrecisionAudioSink(d.sink, DspAudioProcessor(), floatWanted = { false })
+        sink.configure(config(C.ENCODING_PCM_16BIT))
+        val input = pcm(8) { putShort(1); putShort(-2); putShort(12345); putShort(-32768) }
+        assertTrue(sink.handleBuffer(input, 0, 1))
+        assertSame(input, d.buffers.single())
+        assertEquals(listOf<Short>(1, -2, 12345, -32768), shorts(d.received.single()).toList())
+    }
+
+    @Test fun decodersAreOnlyAskedForFloatWhenTheOutputIsFloat() {
+        val d = Delegate(takesFloat = false)
+        assertEquals(AudioSink.SINK_FORMAT_SUPPORTED_WITH_TRANSCODING, PrecisionAudioSink(d.sink, DspAudioProcessor(), floatWanted = { false }).getFormatSupport(format(C.ENCODING_PCM_FLOAT)))
+        assertEquals(AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY, PrecisionAudioSink(d.sink, DspAudioProcessor(), floatWanted = { false }).getFormatSupport(format(C.ENCODING_PCM_24BIT)))
+        assertEquals(AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY, PrecisionAudioSink(d.sink, DspAudioProcessor(), floatWanted = { true }).getFormatSupport(format(C.ENCODING_PCM_FLOAT)))
+    }
+
+    @Test fun floatWhereTheOutputTakesIt() {
+        val d = Delegate(takesFloat = true)
+        val sink = PrecisionAudioSink(d.sink, DspAudioProcessor(), floatWanted = { true })
+        sink.configure(config(C.ENCODING_PCM_24BIT))
+        assertEquals(C.ENCODING_PCM_FLOAT, d.configured!!.pcmEncoding)
+        sink.handleBuffer(pcm(6) { repeat(2) { put(0x00); put(0x00); put(0xC0.toByte()) } }, 0, 1)
+        val f = ByteBuffer.wrap(d.received.single()).order(ByteOrder.nativeOrder())
+        assertEquals(-0.5f, f.getFloat(), 0f)
+    }
+
+    @Test fun effectsRunOnTheFloatSignal() {
+        val d = Delegate(takesFloat = false)
+        val dsp = DspAudioProcessor().apply { params = DspParams(outputGainDb = -6.0206f) }
+        val sink = PrecisionAudioSink(d.sink, dsp, floatWanted = { false })
+        sink.configure(config(C.ENCODING_PCM_16BIT))
+        sink.handleBuffer(pcm(400) { repeat(200) { putShort(16384) } }, 0, 1)
+        assertTrue(shorts(d.received.single()).all { it in 8190..8194 })
+    }
+
+    @Test fun outputTheDeviceIsntReadyForWaitsAndNewInputWaitsBehindIt() {
+        val d = Delegate(takesFloat = false)
+        val dsp = DspAudioProcessor().apply { params = DspParams(outputGainDb = -6.0206f) }
+        val sink = PrecisionAudioSink(d.sink, dsp, floatWanted = { false })
+        sink.configure(config(C.ENCODING_PCM_16BIT))
+        d.accepting = false
+        val first = pcm(8) { repeat(4) { putShort(1000) } }
+        // Made, but not written: the decoder's buffer isn't let go of until it is.
+        assertFalse(sink.handleBuffer(first, 0, 1))
+        assertTrue(sink.hasPendingData())
+        assertFalse(sink.handleBuffer(first, 0, 1))
+        d.accepting = true
+        assertTrue(sink.handleBuffer(first, 0, 1))
+        val second = pcm(8) { repeat(4) { putShort(2000) } }
+        assertTrue(sink.handleBuffer(second, 100, 1))
+        assertEquals(2, d.received.size)
+        assertTrue(shorts(d.received[0]).all { it in 498..502 })
+        assertTrue(shorts(d.received[1]).all { it in 998..1002 })
+    }
+
+    /**
+     * Like the real sink (DefaultAudioSink): it writes only so much at a time, and while it holds
+     * part of a buffer it must be handed that same buffer again, or it throws.
+     */
+    private class Strict(val room: () -> Int) {
+        var held: ByteBuffer? = null
+        val written = java.io.ByteArrayOutputStream()
+        val handed = mutableListOf<ByteBuffer>()
+
+        val sink: AudioSink = Proxy.newProxyInstance(AudioSink::class.java.classLoader, arrayOf(AudioSink::class.java)) { _, m, args ->
+            when (m.name) {
+                "getFormatSupport" -> AudioSink.SINK_FORMAT_SUPPORTED_DIRECTLY
+                "handleBuffer" -> {
+                    val b = args[0] as ByteBuffer
+                    require(held == null || b === held) { "handed a different buffer while one is held" }
+                    handed += b
+                    val n = minOf(room(), b.remaining())
+                    written.write(ByteArray(n).also { b.get(it) })
+                    if (b.hasRemaining()) { held = b; false } else { held = null; true }
+                }
+                "flush", "reset" -> { held = null; null }
+                "isEnded", "hasPendingData", "supportsFormat" -> false
+                else -> if (m.returnType == java.lang.Boolean.TYPE) false else if (m.returnType == java.lang.Long.TYPE) 0L else if (m.returnType == Integer.TYPE) 0 else null
+            }
+        } as AudioSink
+    }
+
+    /** Hands [buffer] over again and again, as the renderer does, until it's taken; how many tries it took. */
+    private fun feed(sink: PrecisionAudioSink, buffer: ByteBuffer, timeUs: Long, between: () -> Unit = {}): Int {
+        var tries = 1
+        while (!sink.handleBuffer(buffer, timeUs, 1)) { tries++; between(); check(tries < 10_000) }
+        return tries
+    }
+
+    private fun floats(bytes: Int) = pcm(bytes) { while (hasRemaining()) putFloat(0.25f) }
+
+    @Test fun aBassSwapStartingHalfWayThroughABufferWaitsForTheNextOne() {
+        // Float in, float out, nothing on: the decoder's buffers go through untouched.
+        val strict = Strict { 64 }
+        val dsp = DspAudioProcessor()
+        val sink = PrecisionAudioSink(strict.sink, dsp, floatWanted = { true })
+        sink.configure(config(C.ENCODING_PCM_FLOAT))
+        val first = floats(1_024)
+        // Part of it written, then a mix's bass swap turns the effects on: the rest still goes as it began.
+        assertFalse(sink.handleBuffer(first, 0, 1))
+        dsp.bassGain = 0.5f
+        feed(sink, first, 0)
+        assertTrue(strict.handed.all { it === first })
+        // The next buffer goes through the effects, and is written whole before another comes.
+        val second = floats(1_024)
+        assertTrue(feed(sink, second, 5_333) > 1)
+        assertTrue(strict.handed.last() !== second)
+        assertEquals(2_048, strict.written.size())
+    }
+
+    @Test fun aBassSwapEndingHalfWayThroughABufferFinishesWhatWasMadeFirst() {
+        val strict = Strict { 64 }
+        val dsp = DspAudioProcessor().apply { bassGain = 0.5f }
+        val sink = PrecisionAudioSink(strict.sink, dsp, floatWanted = { true })
+        sink.configure(config(C.ENCODING_PCM_FLOAT))
+        val first = floats(1_024)
+        assertFalse(sink.handleBuffer(first, 0, 1))
+        // The swap is over before what was made of it is written.
+        dsp.bassGain = 1f
+        feed(sink, first, 0)
+        val made = strict.handed.first()
+        assertTrue(made !== first)
+        assertTrue(strict.handed.all { it === made })
+        // Untouched again once the swap has glided away and a new buffer comes.
+        repeat(40) { feed(sink, floats(1_024), 0) }
+        val last = floats(1_024)
+        feed(sink, last, 0)
+        assertSame(last, strict.handed.last())
+    }
+
+    @Test fun effectsSwitchedOnAndOffAtRandomNeverHandTheSinkAnotherBuffer() {
+        val rnd = java.util.Random(7)
+        val strict = Strict { 16 * (1 + rnd.nextInt(40)) }
+        val dsp = DspAudioProcessor()
+        val sink = PrecisionAudioSink(strict.sink, dsp, floatWanted = { true })
+        sink.configure(config(C.ENCODING_PCM_FLOAT))
+        var bytes = 0
+        repeat(300) { k ->
+            val b = floats(8 * (16 + rnd.nextInt(200)))
+            bytes += b.remaining()
+            feed(sink, b, k * 1_000L) { if (rnd.nextInt(3) == 0) dsp.bassGain = if (rnd.nextBoolean()) 1f else 0.3f }
+        }
+        assertEquals(bytes, strict.written.size())
+    }
+
+    @Test fun aBufferHandedBackWhileTheOutputIsFullIsMeteredOnce() {
+        val strict = Strict { 64 }
+        val dsp = DspAudioProcessor().apply { meter = true }
+        val sink = PrecisionAudioSink(strict.sink, dsp, floatWanted = { true })
+        sink.configure(config(C.ENCODING_PCM_FLOAT))
+        // 100 ms of silence at 48 kHz, stereo, in one buffer, written 8 frames at a time.
+        val silence = pcm(4_800 * 2 * 4) { while (hasRemaining()) putFloat(0f) }
+        assertTrue(feed(sink, silence, 0) > 100)
+        assertEquals(4_800L, dsp.silentFrames)
+    }
+
+    @Test fun silenceCountsAsHeardOnlyOnceTheOutputReachesIt() {
+        val dsp = DspAudioProcessor().apply { meter = true }
+        dsp.configure(androidx.media3.common.audio.AudioProcessor.AudioFormat(48_000, 2, C.ENCODING_PCM_FLOAT))
+        fun buffer(v: Float) = pcm(480 * 2 * 4) { while (hasRemaining()) putFloat(v) }
+        // Music decoded to 10 s, heard to 9.6 s; then 10 ms buffers of silence, decoded ahead of the output.
+        dsp.measure(buffer(0.3f), C.ENCODING_PCM_FLOAT, 2, 9_990_000, 9_590_000)
+        assertEquals(0L, dsp.heardSilentMs)
+        for (k in 0 until 50) dsp.measure(buffer(0f), C.ENCODING_PCM_FLOAT, 2, 10_000_000L + k * 10_000, 9_600_000L + k * 10_000)
+        // Half a second decoded; only a tenth of it heard yet.
+        assertEquals(24_000L, dsp.silentFrames)
+        assertEquals(90L, dsp.heardSilentMs)
+        // Sound again: nothing silent, heard or not.
+        dsp.measure(buffer(0.3f), C.ENCODING_PCM_FLOAT, 2, 10_500_000, 10_100_000)
+        assertEquals(0L, dsp.heardSilentMs)
+    }
+}
+
