@@ -1,0 +1,52 @@
+﻿<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1f1f1f" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+    <title>Aero Â· Web player</title>
+    <meta name="description" content="Listen with Aero in your browser. Your music library, lyrics and community audio add-ons." />
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%favicon.svg" />
+    <!-- DM Sans is the app's typeface (web/docs/apple-music-dom.md, "Font"). -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..800;1,9..40,400..800&display=swap"
+    />
+    <style>
+      /* The opening's first part, drawn with the page itself so it shows on the first paint, before
+         any script has loaded: Aero's white mark on black, settling with a glint across it, on
+         the GPU so it stays smooth while the player loads. src/shell/opening.ts takes over from it
+         for the dive into the mark once the player is ready. The mask is logo-mark.svg's wave. */
+      #ot-splash { position: fixed; inset: 0; z-index: 2147483647; display: grid; place-items: center; background: #000; pointer-events: none; }
+      #ot-splash .ot-mark {
+        position: relative; overflow: hidden; width: min(240px, 42vmin); height: min(240px, 42vmin); background: #fff;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cpath d=%22M289,97c1,.32,2,.64,3.04,.96c26.66,9.27,39.27,33.29,52.04,56.55c1.94,3.53,3.89,7.05,5.85,10.57c7.35,13.24,14.58,26.53,21.7,39.89c3.79,7.09,7.62,14.17,11.5,21.22c4.91,8.95,9.65,17.99,14.33,27.07c.51,.98,1.01,1.96,1.53,2.97c.49,.95,.98,1.91,1.49,2.89c1.05,1.99,2.14,3.95,3.27,5.89c.28,.48,.28,.48,1.7,2.92c.51,.85,1.02,1.71,1.55,2.59c1.19,2.95,.91,4.48,0,7.48c-5.67,.44-9.05-.64-13.62-3.81c-.61-.41-1.21-.81-1.83-1.22c-5.98-4.1-11.46-8.73-16.89-13.52c-1.7-1.48-3.41-2.94-5.13-4.4c-5.8-4.91-11.49-9.9-17.03-15.11c-24.86-23.22-54.19-41.43-89.19-41.25c-1.14,0-2.28,.01-3.46,.01c-33.46,.48-59.33,16.9-82.85,39.3c-.73,.68-1.46,1.35-2.21,2.05C169.1,245.48,164.58,251.63,160,258c.62-.22,1.24-.44,1.89-.67C200.01,243.88,237.7,240.67,277,252c1.34,.36,2.68,.73,4.02,1.09c58.35,16.05,140.37,54.2,173.17,108.35c3.67,7.28,4.61,15,2.07,22.86c-2.87,5.54-7.45,8.84-13.26,10.7c-23.58,3.12-43.14-8.9-61.25-22.63C371.67,364.5,362.34,355.72,353,347c-25.55-23.8-50.17-44.3-86.75-43.13c-5.01,.29-9.53,1.47-14.25,3.13c-1.18,.41-2.36,.83-3.57,1.25c-18.57,6.85-34.09,18.25-49.26,30.72c-6.91,5.67-13.99,11.12-21.13,16.5c-1.32,.99-2.63,1.98-3.94,2.97C148.43,377.93,112.92,402.69,79,399c-5.05-1.16-9.42-3.22-13-7c-3.8-6.08-5.07-11.92-4-19c2.77-8.23,6.9-15.66,11.38-23.06C78.56,341.2,83.6,332.4,88.5,323.5c4.73-8.57,9.54-17.07,14.5-25.5c4.91-8.35,9.69-16.77,14.38-25.25c6.75-12.23,13.65-24.36,20.6-36.48c2.34-4.07,4.67-8.15,6.99-12.24C184.16,155.16,184.16,155.16,198,138c.67-.87,1.33-1.73,2.02-2.62c14.57-18.58,33.29-36.35,57.63-39.92C267.76,94.25,279.27,93.69,289,97Z%22 fill=%22%23fff%22/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 512 512%22%3E%3Cpath d=%22M289,97c1,.32,2,.64,3.04,.96c26.66,9.27,39.27,33.29,52.04,56.55c1.94,3.53,3.89,7.05,5.85,10.57c7.35,13.24,14.58,26.53,21.7,39.89c3.79,7.09,7.62,14.17,11.5,21.22c4.91,8.95,9.65,17.99,14.33,27.07c.51,.98,1.01,1.96,1.53,2.97c.49,.95,.98,1.91,1.49,2.89c1.05,1.99,2.14,3.95,3.27,5.89c.28,.48,.28,.48,1.7,2.92c.51,.85,1.02,1.71,1.55,2.59c1.19,2.95,.91,4.48,0,7.48c-5.67,.44-9.05-.64-13.62-3.81c-.61-.41-1.21-.81-1.83-1.22c-5.98-4.1-11.46-8.73-16.89-13.52c-1.7-1.48-3.41-2.94-5.13-4.4c-5.8-4.91-11.49-9.9-17.03-15.11c-24.86-23.22-54.19-41.43-89.19-41.25c-1.14,0-2.28,.01-3.46,.01c-33.46,.48-59.33,16.9-82.85,39.3c-.73,.68-1.46,1.35-2.21,2.05C169.1,245.48,164.58,251.63,160,258c.62-.22,1.24-.44,1.89-.67C200.01,243.88,237.7,240.67,277,252c1.34,.36,2.68,.73,4.02,1.09c58.35,16.05,140.37,54.2,173.17,108.35c3.67,7.28,4.61,15,2.07,22.86c-2.87,5.54-7.45,8.84-13.26,10.7c-23.58,3.12-43.14-8.9-61.25-22.63C371.67,364.5,362.34,355.72,353,347c-25.55-23.8-50.17-44.3-86.75-43.13c-5.01,.29-9.53,1.47-14.25,3.13c-1.18,.41-2.36,.83-3.57,1.25c-18.57,6.85-34.09,18.25-49.26,30.72c-6.91,5.67-13.99,11.12-21.13,16.5c-1.32,.99-2.63,1.98-3.94,2.97C148.43,377.93,112.92,402.69,79,399c-5.05-1.16-9.42-3.22-13-7c-3.8-6.08-5.07-11.92-4-19c2.77-8.23,6.9-15.66,11.38-23.06C78.56,341.2,83.6,332.4,88.5,323.5c4.73-8.57,9.54-17.07,14.5-25.5c4.91-8.35,9.69-16.77,14.38-25.25c6.75-12.23,13.65-24.36,20.6-36.48c2.34-4.07,4.67-8.15,6.99-12.24C184.16,155.16,184.16,155.16,198,138c.67-.87,1.33-1.73,2.02-2.62c14.57-18.58,33.29-36.35,57.63-39.92C267.76,94.25,279.27,93.69,289,97Z%22 fill=%22%23fff%22/%3E%3C/svg%3E") center / contain no-repeat;
+        animation: ot-settle .62s cubic-bezier(.2, 0, 0, 1) forwards; will-change: transform;
+      }
+      #ot-splash .ot-glint {
+        position: absolute; inset: -20%; transform: translateX(-70%);
+        background: linear-gradient(105deg, transparent 38%, rgb(218 218 218 / .9) 50%, transparent 62%);
+        animation: ot-glint .62s cubic-bezier(.2, 0, 0, 1) forwards; will-change: transform;
+      }
+      @keyframes ot-settle { to { transform: scale(1.05); } }
+      @keyframes ot-glint { to { transform: translateX(70%); } }
+    </style>
+  </head>
+  <body>
+    <div id="ot-splash" aria-hidden="true"><div class="ot-mark"><div class="ot-glint"></div></div></div>
+    <script>
+      // Left out with motion off in Settings, or reduced motion in the system, as the rest of the opening is.
+      try {
+        var a = JSON.parse(localStorage.getItem('aero:appearance') || '{}');
+        if (a.motion === false || matchMedia('(prefers-reduced-motion: reduce)').matches) document.getElementById('ot-splash').remove();
+      } catch (e) {}
+    </script>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+

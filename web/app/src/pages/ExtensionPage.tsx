@@ -1,0 +1,185 @@
+import { ChevronRight } from 'lucide-react';
+import { useState, type ComponentType } from 'react';
+import { SiSpotify, SiYoutubemusic } from 'react-icons/si';
+import type { Capability } from '@aero/shared/bridge';
+import { PageHeader } from '@/components/PageHeader';
+import { useExtension, type ExtensionStatus } from '@/adapters/extension/useExtension';
+import { currentBrowser, downloadsFor, type Browser } from '@/adapters/extension/downloads';
+import { useExtensionUpdate, usePublishedExtension } from '@/adapters/extension/useExtensionUpdate';
+import { useYtAuth, type YtAuthStatus } from '@/adapters/extension/useYtAuth';
+import { PrefetchLink } from '@/components/PrefetchLink';
+import { SpotifyIntegration } from './IntegrationSettings';
+import { settingsUi } from './settingsStyles';
+
+interface Integration {
+  name: string;
+  Icon: ComponentType<{ size?: number; className?: string }>;
+  color: string;
+  capability: Capability;
+  /** What the row says when the extension serves this integration. */
+  ready: string;
+}
+
+const INTEGRATIONS: Integration[] = [
+  { name: 'YouTube Music', Icon: SiYoutubemusic, color: '#ff0033', capability: 'yt', ready: 'Playback ready · not signed in' },
+  { name: 'Spotify', Icon: SiSpotify, color: '#1ed760', capability: 'spotify', ready: 'Not connected' },
+];
+
+/** YouTube Music's row: who requests act as, once the extension reports it. */
+function youtubeStatus(auth: YtAuthStatus): string | null {
+  if (auth.state !== 'ready') return null;
+  const { browserSignedIn, connected, active } = auth.auth;
+  if (!browserSignedIn) return 'Playback ready · not signed in';
+  if (!connected) return 'Disconnected';
+  return active ? `Signed in as ${active.name}` : 'Signed in · no account could be read';
+}
+
+/** One integration's state, honest about what this extension version can do. */
+function integrationStatus(status: ExtensionStatus, integration: Integration, auth: YtAuthStatus): string {
+  if (status.state === 'checking') return 'Checking…';
+  if (status.state === 'missing') return 'Needs the extension';
+  if (!status.extension.info.capabilities.includes(integration.capability)) return 'Not available in this version yet';
+  return (integration.capability === 'yt' && youtubeStatus(auth)) || integration.ready;
+}
+
+export default function ExtensionPage() {
+  const status = useExtension();
+  const update = useExtensionUpdate();
+  const DOWNLOADS = downloadsFor(usePublishedExtension());
+  const auth = useYtAuth();
+  const [chosen, setChosen] = useState<Browser | null>(null);
+  const [updating, setUpdating] = useState(false);
+  const downloads = [...DOWNLOADS].sort((a, b) => Number(b.browser === currentBrowser) - Number(a.browser === currentBrowser));
+  const installedBrowser: Browser | null =
+    status.state === 'present' ? (status.extension.info.browser === 'firefox' ? 'firefox' : 'chrome') : null;
+  const forUpdate = DOWNLOADS.find((d) => d.browser === (installedBrowser ?? currentBrowser))!;
+  const steps = DOWNLOADS.find((d) => d.browser === chosen)?.steps;
+
+  return (
+    <div className={settingsUi.centered}>
+      <PageHeader title="Aero Extension" back={{ to: '/settings', label: 'Settings' }} />
+      <div className={settingsUi.body}>
+        <section className={settingsUi.group} aria-live="polite">
+          <div className={settingsUi.row}>
+            <span>Status</span>
+            <span className={settingsUi.value}>
+              {status.state === 'checking' && 'Checking…'}
+              {status.state === 'missing' && 'Not installed'}
+              {status.state === 'present' && (
+                <>
+                  <span className={settingsUi.dot} aria-hidden="true" />
+                  Installed · v{status.extension.info.version}
+                </>
+              )}
+            </span>
+          </div>
+          {update.state !== 'unknown' && (
+            <div className={settingsUi.row}>
+              <span>Latest</span>
+              <span className={settingsUi.value}>
+                v{update.latest.version}
+                {update.state === 'current' && ' · Up to date'}
+              </span>
+            </div>
+          )}
+          {status.state === 'present' && (
+            <div className={settingsUi.row}>
+              <span>Connection</span>
+              <span className={settingsUi.value}>
+                {status.extension.bridge.transport === 'external' ? 'Direct' : 'Page relay'} ·{' '}
+                {status.extension.info.browser === 'firefox' ? 'Firefox' : 'Chromium'}
+              </span>
+            </div>
+          )}
+        </section>
+        {update.state === 'available' && (
+          <>
+            <a
+              className={`${settingsUi.group} ${settingsUi.download} mt-3`}
+              href={forUpdate.href}
+              download
+              onClick={() => setUpdating(true)}
+            >
+              <span className={settingsUi.updateDot} aria-hidden="true" />
+              <span className={settingsUi.downloadText}>
+                <span className={settingsUi.downloadTitle}>Update to v{update.latest.version}</span>
+                <span className={settingsUi.downloadDetail}>
+                  You have v{update.installed}. Download the new {forUpdate.browser === 'firefox' ? 'Firefox' : 'Chrome'}{' '}
+                  build, then reload the extension.
+                </span>
+              </span>
+              <ChevronRight size={16} strokeWidth={2.4} className={settingsUi.chevron} />
+            </a>
+            {updating && (
+              <ol className={settingsUi.steps}>
+                {forUpdate.updateSteps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
+              </ol>
+            )}
+          </>
+        )}
+        <p className={settingsUi.footer}>
+          The extension does the networking and sign-in work a web page isn’t allowed to do. Addons and most lyric
+          providers work without it.
+        </p>
+
+        <h2 className={settingsUi.sectionHeader}>Get the extension</h2>
+        <section className={settingsUi.group}>
+          {downloads.map(({ browser, title, detail, href, Icon }) => (
+            <a
+              key={browser}
+              className={settingsUi.download}
+              href={href}
+              download
+              onClick={() => setChosen(browser)}
+            >
+              <Icon size={28} className="text-primary" />
+              <span className={settingsUi.downloadText}>
+                <span className={settingsUi.downloadTitle}>{title}</span>
+                <span className={settingsUi.downloadDetail}>
+                  {detail}
+                  {browser === currentBrowser && ' · This browser'}
+                </span>
+              </span>
+              <ChevronRight size={16} strokeWidth={2.4} className={settingsUi.chevron} />
+            </a>
+          ))}
+        </section>
+        {steps ? (
+          <ol className={settingsUi.steps}>
+            {steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        ) : (
+          <p className={settingsUi.footer}>Pick your browser to download the extension and see how to install it.</p>
+        )}
+
+        <h2 className={settingsUi.sectionHeader}>Integrations</h2>
+        <section className={settingsUi.group}>
+          {INTEGRATIONS.map((integration) => (
+            <div key={integration.name} className={settingsUi.integration}>
+              <span className={settingsUi.integrationIcon} style={{ backgroundColor: integration.color }}>
+                <integration.Icon size={15} />
+              </span>
+              <span className={settingsUi.integrationName}>{integration.name}</span>
+              {status.state === 'present' && integration.capability === 'spotify' ? (
+                <SpotifyIntegration />
+              ) : (
+                <span className={settingsUi.value}>{integrationStatus(status, integration, auth)}</span>
+              )}
+            </div>
+          ))}
+        </section>
+        {auth.state === 'ready' && auth.auth.problem && (
+          <p className={settingsUi.footer}>YouTube Music: {auth.auth.problem}.</p>
+        )}
+        <p className={settingsUi.footer}>
+          Sign-ins stay inside the extension: this page only ever sees results, never your cookies or tokens.
+        </p>
+      </div>
+    </div>
+  );
+}
+

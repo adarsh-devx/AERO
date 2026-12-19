@@ -1,0 +1,22 @@
+﻿{
+  "name": "@aero/extension",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p . && tsc -p tsconfig.node.json",
+    "test": "node --test \"lib/**/*.test.ts\"",
+    "dev-key": "node scripts/gen-dev-key.mjs",
+    "postinstall": "wxt prepare"
+  },
+  "dependencies": {
+    "@aero/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^7.0.2",
+    "wxt": "^0.21.4"
+  },
+  "version": "0.2.1"
+}
+
+
