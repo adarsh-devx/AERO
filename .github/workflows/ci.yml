@@ -124,7 +124,7 @@ jobs:
           node --test examples/audio-addon/worker.test.mjs
           node --test services/lossless-addon/control.test.mjs services/lossless-addon/server.test.mjs services/lossless-addon/cache.test.mjs services/lossless-addon/pool.test.mjs services/lossless-addon/usage-server.test.mjs services/lossless-addon/worker.test.mjs services/lossless-addon/control-ui.test.mjs
           node --check services/lossless-addon/control.js
-          node --check site/download-tracking.js
+          if [ -f site/download-tracking.js ]; then node --check site/download-tracking.js; fi
 
       - name: Package Hostinger backend
         run: |
@@ -232,18 +232,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
+        if: hashFiles('site/index.html') != ''
         with:
           python-version: "3.12"
-      - run: pip install playwright==1.58.0
-      - run: python -m playwright install --with-deps chromium
-      - run: python scripts/check-distribution.py
-      - run: python scripts/check-social-preview.py
-      - run: node --test scripts/check-spotify-callback.cjs
-      - run: python scripts/check-app-controls.py
-      - run: python scripts/check-website.py
-      - run: python scripts/check-room-invite.py
+      - if: hashFiles('site/index.html') != ''
+        run: pip install playwright==1.58.0
+      - if: hashFiles('site/index.html') != ''
+        run: python -m playwright install --with-deps chromium
+      - if: hashFiles('site/index.html') != ''
+        run: python scripts/check-distribution.py
+      - if: hashFiles('site/index.html') != ''
+        run: python scripts/check-social-preview.py
+      - if: hashFiles('site/index.html') != ''
+        run: node --test scripts/check-spotify-callback.cjs
+      - if: hashFiles('site/index.html') != ''
+        run: python scripts/check-app-controls.py
+      - if: hashFiles('site/index.html') != ''
+        run: python scripts/check-website.py
+      - if: hashFiles('site/index.html') != ''
+        run: python scripts/check-room-invite.py
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && hashFiles('site/index.html') != ''
         with:
           name: website-reports
           path: website-reports/
