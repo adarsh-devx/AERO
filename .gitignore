@@ -42,3 +42,7 @@ website-reports/
 
 # Design-check hook cache
 .impeccable/
+
+# Python bytecode cache
+__pycache__/
+*.pyc
