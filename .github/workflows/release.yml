@@ -14,7 +14,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: [main]
+    branches: [master]
   # Run on main, it releases main's versionName (used by discord-milestone.yml).
   workflow_dispatch:
 
@@ -92,7 +92,7 @@ jobs:
           set -euo pipefail
           for apk in app/build/outputs/apk/release/*.apk; do
             certificate="$("$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk")"
-            printf '%s\n' "$certificate" | grep -F 'Signer #1 certificate SHA-256 digest: 23e77142d7f0ae4d65e5e5a3dccb8e735c0042e93ffd29ab5fafe2521ab5d5a2'
+            printf '%s\n' "$certificate" | grep -F 'Signer #1 certificate SHA-256 digest: 8131e962a1df4e9a81d342712aacda942434acb930a14b7a4b491ee7afe506ef'
             "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | sed -n '1p' > "$RUNNER_TEMP/apk-version.txt"
             grep -F "versionName='${TAG#v}'" "$RUNNER_TEMP/apk-version.txt"
           done
