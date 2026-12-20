@@ -334,7 +334,9 @@ compose.desktop {
             modules("java.instrument", "java.management", "java.net.http", "java.scripting", "java.sql", "jdk.crypto.ec", "jdk.dynalink", "jdk.httpserver", "jdk.jfr", "jdk.unsupported")
             windows {
                 iconFile.set(project.file("packaging/icons/AppIcon.ico"))
+                menu = true
                 menuGroup = "Aero"
+                shortcut = true
                 upgradeUuid = "6c1f6c2e-5a3b-4d34-9a51-0e9c1d8f2a71"
             }
         }
