@@ -82,7 +82,7 @@ jobs:
           AERO_KEYSTORE_PASSWORD: ${{ secrets.AERO_KEYSTORE_PASSWORD }}
           AERO_KEY_ALIAS: ${{ secrets.AERO_KEY_ALIAS }}
           AERO_KEY_PASSWORD: ${{ secrets.AERO_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" testDebugUnitTest assembleRelease
+        run: ./gradlew --no-daemon -Dorg.gradle.jvmargs="-Xmx6g -Dfile.encoding=UTF-8 -Djava.net.preferIPv4Stack=true" :core:testDebugUnitTest assembleRelease
 
       - name: Verify official APK signing identity and version
         if: steps.version.outputs.skip != 'true'
