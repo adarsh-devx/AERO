@@ -153,11 +153,9 @@ class MainActivity : ComponentActivity(), PipHost {
         // Off the screen, the app can be closed at any moment: a like or a playlist change made
         // just before was still waiting for its save, and was lost.
         lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { com.aero.musicplayer.data.Core.flush() }
-        // Sync launcher icon with active hourly palette only when moving to background.
-        com.aero.musicplayer.ui.theme.HourlyPaletteStore.syncAppIcon(
-            this,
-            AppSettings.theme.value.hourlyPalette,
-        )
+        // Do not call HourlyPaletteStore.syncAppIcon() here: disabling the active launcher
+        // <activity-alias> makes Android launchers terminate the app process on minimize
+        // even when DONT_KILL_APP is passed.
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

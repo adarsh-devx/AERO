@@ -1,9 +1,7 @@
 package com.aero.musicplayer.ui.theme
 
-import android.content.ComponentName
 import android.content.Context
 import android.content.SharedPreferences
-import android.content.pm.PackageManager
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -149,7 +147,6 @@ object HourlyPaletteStore {
     private const val K_ORDER = "shuffle_order"
     private const val K_CURSOR = "shuffle_cursor"
     private const val K_UPDATED_AT = "updated_at"
-    private const val K_APPLIED_ALIAS = "applied_alias"
     const val ROTATION_MS: Long = 60L * 60L * 1000L
 
     private var prefs: SharedPreferences? = null
@@ -225,32 +222,13 @@ object HourlyPaletteStore {
     }
 
     /**
-     * Enables the `<activity-alias>` matching the active palette's main color
-     * (or Classic when [enabled] is false). Call from `onStop()` so launchers
-     * don't force-close the app while the user is actively interacting with it.
+     * Kept as a no-op to preserve API compatibility.
+     *
+     * Dynamically enabling/disabling launcher `<activity-alias>` components via
+     * `PackageManager.setComponentEnabledSetting` causes Android's task manager
+     * and launchers to terminate the app process and remove the task (even with
+     * `DONT_KILL_APP`), which killed playback on first screen lock / minimize.
      */
-    fun syncAppIcon(context: Context, enabled: Boolean) {
-        val p = prefs ?: context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val targetAlias = if (enabled) current.alias else "Classic"
-        val previousAlias = p.getString(K_APPLIED_ALIAS, "Classic")
-        if (targetAlias == previousAlias) return
-        val pm = context.packageManager
-        val pkg = context.packageName
-        val allAliases = listOf("Classic") + AERO_PALETTES.map { it.alias }
-        runCatching {
-            pm.setComponentEnabledSetting(
-                ComponentName(pkg, "$pkg.icon.$targetAlias"),
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP,
-            )
-            allAliases.filter { it != targetAlias }.forEach { alias ->
-                pm.setComponentEnabledSetting(
-                    ComponentName(pkg, "$pkg.icon.$alias"),
-                    PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    PackageManager.DONT_KILL_APP,
-                )
-            }
-            p.edit { putString(K_APPLIED_ALIAS, targetAlias) }
-        }
-    }
+    @Suppress("UNUSED_PARAMETER")
+    fun syncAppIcon(context: Context, enabled: Boolean) = Unit
 }

@@ -1011,7 +1011,7 @@ private fun settingsSections(
                         "Hourly palette",
                         theme.hourlyPalette,
                         { v -> AppSettings.updateTheme { it.copy(hourlyPalette = v) } },
-                        summary = if (theme.hourlyPalette) "Now: ${currentPalette.name} · shuffles every hour & syncs app icon" else "Off · uses normal theme colors",
+                        summary = if (theme.hourlyPalette) "Now: ${currentPalette.name} · shuffles every hour" else "Off · uses normal theme colors",
                         icon = ImageVector.vectorResource(AppIcons.Palette),
                     )
                 },
