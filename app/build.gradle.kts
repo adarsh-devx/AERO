@@ -20,8 +20,8 @@ android {
         applicationId = "com.aero.musicplayer"
         minSdk = 26
         targetSdk = 36
-        versionCode = rootProject.findProperty("aeroVersionCode")?.toString()?.toIntOrNull() ?: 5
-        versionName = rootProject.findProperty("aeroVersionName")?.toString()?.takeIf { it.isNotEmpty() } ?: "1.0.4"
+        versionCode = rootProject.findProperty("aeroVersionCode")?.toString()?.toIntOrNull() ?: 6
+        versionName = rootProject.findProperty("aeroVersionName")?.toString()?.takeIf { it.isNotEmpty() } ?: "1.0.5"
         // This version's store changelog, shown as What's new when a release
         // goes out before the app's own notes for it are written.
         val changelog = rootProject.file("fastlane/metadata/android/en-US/changelogs/$versionCode.txt")
