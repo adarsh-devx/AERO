@@ -372,20 +372,37 @@ object LyricsRepository {
     /** How long the sources get, all together, before the best answer in hand is shown. */
     private const val BUDGET_MS = 12_000L
 
+    /** How long a source that answered 403/429 is skipped before being tried again. */
+    private const val SOURCE_COOLDOWN_MS = 10L * 60L * 1000L
+
     /** Lyrics each source found, by source and song, so asking again only asks the ones that hadn't. */
     private val found = ConcurrentHashMap<String, Result<Lyrics?>>()
     /** Lookups still out, so a second ask waits on the same one rather than starting another. */
     private val running = ConcurrentHashMap<String, Deferred<Result<Lyrics?>>>()
+    /** Sources temporarily paused after returning 403/429 so they don't stall every song. */
+    private val sourceCooldownUntil = ConcurrentHashMap<LyricsSource, Long>()
+
+    private fun isRateOrAuthBlock(error: Throwable?): Boolean {
+        val msg = error?.message ?: return false
+        return msg.endsWith("answered 403") || msg.endsWith("answered 429")
+    }
 
     private fun answerOf(source: LyricsSource, videoId: String, title: String, artist: String, durationMs: Long): Deferred<Result<Lyrics?>> {
         val k = "${source.name}|$videoId|${durationMs / 1000}|$title|$artist"
         found[k]?.let { return CompletableDeferred(it) }
+        val pausedUntil = sourceCooldownUntil[source] ?: 0L
+        if (pausedUntil > System.currentTimeMillis()) return CompletableDeferred(Result.success(null))
         running[k]?.takeIf { it.isActive }?.let { return it }
         if (found.size > 400) found.clear()
         return lookups.async {
             ask(source, videoId, title, artist, durationMs).also { r ->
                 // Nothing found, or a failure, may be a source that was down: those are asked again.
-                if (r.getOrNull() != null) found[k] = r
+                if (r.getOrNull() != null) {
+                    found[k] = r
+                    sourceCooldownUntil.remove(source)
+                } else if (isRateOrAuthBlock(r.exceptionOrNull())) {
+                    sourceCooldownUntil[source] = System.currentTimeMillis() + SOURCE_COOLDOWN_MS
+                }
                 running.remove(k)
             }
         }.also { running[k] = it }

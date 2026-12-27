@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data.lossless
+package com.aero.musicplayer.data.lossless
 
 import com.aero.musicplayer.data.settings.AppSettings
 import com.aero.musicplayer.data.settings.AudioQuality
@@ -238,7 +238,7 @@ object ExternalStreams {
         }
         if (!allowed()) {
             report(videoId, if (AppSettings.playback.value.losslessWifiOnly && AppSettings.onMeteredNetwork())
-                "External sources skipped: Unmetered networks only is on. Turn it off in Settings to try FLAC and JioSaavn on mobile data."
+                "External sources skipped: Wi-Fi only is on for external streams. FLAC and JioSaavn are skipped on mobile data."
                 else if (speakerHold()) "Lossless skipped: sound is on the phone's speaker and Not on the phone's speaker is on. Connect headphones or turn it off in Settings."
                 else "External sources disabled for the current quality settings.")
             return null
