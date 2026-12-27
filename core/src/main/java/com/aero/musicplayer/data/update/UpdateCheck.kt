@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data
+package com.aero.musicplayer.data
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -43,7 +43,7 @@ import okhttp3.Request
  * such limit, and the APK's address is built from the release's file names.
  */
 object UpdateCheck {
-    private const val LATEST = "https://api.github.com/repos/justshivv/aero/releases/latest"
+    private const val LATEST = "https://api.github.com/repos/adarsh-devx/AERO/releases/latest"
     private const val LATEST_PAGE = "https://github.com/adarsh-devx/AERO/releases/latest"
     private const val DOWNLOADS = "https://github.com/adarsh-devx/AERO/releases/download"
     const val RELEASES_PAGE = "https://github.com/adarsh-devx/AERO/releases"

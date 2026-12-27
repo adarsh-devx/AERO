@@ -5,7 +5,7 @@
  */
 
 /** GitHub Pages serves the player under one repository path; nothing else on the host may use the bridge. */
-export const PRODUCTION_ORIGIN = 'https://justshivv.github.io';
+export const PRODUCTION_ORIGIN = 'https://adarsh-devx.github.io';
 export const PRODUCTION_PATH = '/aero/player/';
 
 /** Manifest match patterns for the site origins (externally_connectable, the Firefox relay, host access). */

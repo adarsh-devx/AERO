@@ -149,7 +149,7 @@ export function createControl(store, env = process.env) {
     if (!isControlPath(path)) return null;
     if (['/v1/app-config', '/v1/app-config/key'].includes(path) && request.method === 'GET') {
       const origin = request.headers.get('Origin');
-      const cors = (env.WEB_ORIGINS || 'https://justshivv.github.io').split(',').includes(origin) ? { 'Access-Control-Allow-Origin': origin } : {};
+      const cors = (env.WEB_ORIGINS || 'https://adarsh-devx.github.io').split(',').includes(origin) ? { 'Access-Control-Allow-Origin': origin } : {};
       const data = path.endsWith('/key') ? store.publicKey() : store.envelope();
       return json(data || { error: 'No configuration published' }, data ? 200 : 404, { ...cors, Vary: 'Origin', 'Cache-Control': data ? 'public, max-age=300' : 'no-store' });
     }

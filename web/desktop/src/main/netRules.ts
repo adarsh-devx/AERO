@@ -18,7 +18,7 @@ import { APP_ORIGIN } from './serve.ts';
  */
 
 /** The web player's origin, which Aero's own services allow. */
-export const WEB_PLAYER_ORIGIN = 'https://justshivv.github.io';
+export const WEB_PLAYER_ORIGIN = 'https://adarsh-devx.github.io';
 
 /** Aero's own services (web/app/src/config/remote.ts, addons/catalog.ts). */
 export const OWN_SERVICE_HOSTS = [

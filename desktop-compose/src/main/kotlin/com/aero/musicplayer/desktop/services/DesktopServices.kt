@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.desktop
+package com.aero.musicplayer.desktop
 
 import com.aero.musicplayer.core.BuildConfig
 import com.aero.musicplayer.data.Http
@@ -42,7 +42,7 @@ internal object Logging {
  * the listener asks (UpdateInstaller).
  */
 internal object Updates {
-    const val LATEST_API = "https://api.github.com/repos/justshivv/aero/releases/latest"
+    const val LATEST_API = "https://api.github.com/repos/adarsh-devx/AERO/releases/latest"
     const val LATEST_PAGE = "https://github.com/adarsh-devx/AERO/releases/latest"
     private const val EVERY_MS = 6L * 60 * 60 * 1000
     private val TAG = Regex("""/releases/tag/v?([0-9][0-9A-Za-z.\-]*)$""")

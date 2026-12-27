@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data
+package com.aero.musicplayer.data
 
 import android.content.Context
 import android.os.Build
@@ -31,7 +31,7 @@ import okhttp3.Request
 object UpdateLock {
     /** How many releases the installed version may trail the newest one by. */
     const val MAX_BEHIND = 2
-    private const val API_LIST = "https://api.github.com/repos/justshivv/aero/releases?per_page=20"
+    private const val API_LIST = "https://api.github.com/repos/adarsh-devx/AERO/releases?per_page=20"
     private const val EVERY_MS = 60L * 60 * 1000
     private const val PREFS = "update-lock"
     private const val K_VERSIONS = "versions"

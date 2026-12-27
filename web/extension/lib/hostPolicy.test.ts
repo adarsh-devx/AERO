@@ -51,7 +51,7 @@ describe('sortGrants', () => {
   });
 
   it('leaves out install-time hosts as the browser reports them back (path dropped, subdomains)', () => {
-    const reported = ['https://justshivv.github.io/*', 'https://music.youtube.com/*', 'http://localhost/*', 'https://lrclib.net/*'];
+    const reported = ['https://adarsh-devx.github.io/*', 'https://music.youtube.com/*', 'http://localhost/*', 'https://lrclib.net/*'];
     const grants = sortGrants(reported, [...required, 'http://localhost/*'], LYRIC_ORIGINS);
     assert.deepEqual(grants, { lyrics: ['https://lrclib.net'], addons: [] });
   });
@@ -61,7 +61,7 @@ describe('sortGrants', () => {
     assert.equal(patternCovers('https://*.youtube.com/*', 'https://s.youtube.com'), true);
     assert.equal(patternCovers('https://*.youtube.com/*', 'https://notyoutube.com'), false);
     assert.equal(patternCovers('https://*.youtube.com/*', 'http://music.youtube.com'), false);
-    assert.equal(patternCovers('https://adarsh-devx.github.io/AERO/player/*', 'https://justshivv.github.io'), true);
+    assert.equal(patternCovers('https://adarsh-devx.github.io/AERO/player/*', 'https://adarsh-devx.github.io'), true);
     assert.equal(patternCovers('https://adarsh-devx.github.io/AERO/player/*', 'https://someone.github.io'), false);
     assert.equal(patternCovers('http://localhost/*', 'http://localhost:5173'), true);
     assert.equal(patternCovers('<all_urls>', 'https://a.example'), false);

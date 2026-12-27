@@ -15,12 +15,12 @@ for source_root in (ROOT / 'core/src/main', ROOT / 'app/src/main'):
     for source in source_root.rglob('*'):
         if source.suffix not in {'.kt', '.xml'}: continue
         text = source.read_text(encoding='utf-8-sig')
-        for retired in ('adarsh-devx.github.io/AERO', 'justshivv.github.io/aero', 'usage-config.json', 'aero-usage.create-a-new-site-with-sites.workers.dev', 'UsageUploadWorker', 'data.Usage'):
+        for retired in ('adarsh-devx.github.io/AERO', 'adarsh-devx.github.io/aero', 'usage-config.json', 'aero-usage.create-a-new-site-with-sites.workers.dev', 'UsageUploadWorker', 'data.Usage'):
             assert retired not in text, f'{source.relative_to(ROOT)} still references {retired}'
 
 update_lock = (ROOT / 'core/src/main/java/com/aero/musicplayer/data/update/UpdateLock.kt').read_text(encoding='utf-8-sig')
 assert 'releases.json' not in update_lock
-assert 'api.github.com/repos/justshivv/aero/releases?per_page=20' in update_lock
+assert 'api.github.com/repos/adarsh-devx/AERO/releases?per_page=20' in update_lock
 
 class Page(HTMLParser):
     def __init__(self, text):

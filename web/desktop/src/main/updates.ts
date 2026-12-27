@@ -23,7 +23,7 @@ export function builtInKey(): string {
   return typeof __UPDATE_PUBLIC_KEY__ === 'string' ? __UPDATE_PUBLIC_KEY__ : '';
 }
 
-export const LATEST_RELEASE = 'https://api.github.com/repos/justshivv/aero/releases/latest';
+export const LATEST_RELEASE = 'https://api.github.com/repos/adarsh-devx/AERO/releases/latest';
 export const RELEASES_PAGE = 'https://github.com/adarsh-devx/AERO/releases/latest';
 
 const AUTO_FIRST_MS = 15_000;

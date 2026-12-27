@@ -1,4 +1,4 @@
-﻿package com.aero.musicplayer.data
+package com.aero.musicplayer.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,8 +20,8 @@ import okhttp3.Request
 object Contributors {
     data class Person(val name: String, val avatarUrl: String, val profileUrl: String, val contributions: Int)
 
-    private const val API = "https://api.github.com/repos/justshivv/aero/contributors?per_page=100"
-    private val EXCLUDED = setOf("justshivv", "aerluc", "codex", "claude")
+    private const val API = "https://api.github.com/repos/adarsh-devx/AERO/contributors?per_page=100"
+    private val EXCLUDED = setOf("adarsh-devx", "aerluc", "codex", "claude")
 
     /** The last good read this session; a failed read is never kept. */
     @Volatile private var cache: List<Person>? = null
