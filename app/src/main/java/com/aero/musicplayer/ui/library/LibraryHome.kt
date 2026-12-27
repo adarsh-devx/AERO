@@ -1324,8 +1324,14 @@ fun DownloadsScreen(contentPadding: PaddingValues, actions: SongActions, onBack:
     val context = LocalContext.current
     val entries by Downloads.entries.collectAsState()
     val downloadedLists by com.aero.musicplayer.data.download.DownloadedLists.lists.collectAsState()
-    val list = remember(entries) { entries.values.sortedByDescending { it.addedAt } }
+    val allOrders by CustomListOrder.orders.collectAsState()
+    val savedOrder = remember(allOrders) { allOrders[CustomListOrder.KEY_DOWNLOADS] ?: CustomListOrder.ensureLoaded(context, CustomListOrder.KEY_DOWNLOADS) }
+    val rawList = remember(entries) { entries.values.sortedByDescending { it.addedAt } }
+    val list = remember(rawList, savedOrder) { CustomListOrder.apply(rawList, { it.song.videoId }, savedOrder) }
+    val entryById = remember(list) { list.associateBy { it.song.videoId } }
+    val listIds = remember(list) { list.map { it.song.videoId } }
     val ready = remember(list) { list.filter { it.state == DownloadState.DONE }.map { it.song.toSong() } }
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     // Lists downloaded whole with something of theirs still here, and playlists more than five
     // of whose songs were downloaded one by one; with how many are on the phone.
     val lists = remember(downloadedLists, entries) {
@@ -1340,10 +1346,15 @@ fun DownloadsScreen(contentPadding: PaddingValues, actions: SongActions, onBack:
     // the picked downloads (or add them to a playlist or the queue) at once.
     val selection = com.aero.musicplayer.ui.components.rememberSongSelection()
     val selectionRows = remember(list) { list.map { it.song.videoId to it.song.toSong() } }
+    val canDrag = tab == DownloadsTab.SONGS && !selection.active && list.size > 1
+    val drag = rememberListDragReorder(listState, listIds) { newOrder ->
+        CustomListOrder.save(context, CustomListOrder.KEY_DOWNLOADS, newOrder)
+    }
+    val displayIds = if (drag.order.size == listIds.size) drag.order else listIds
     LaunchedEffect(tab) { if (tab != DownloadsTab.SONGS) selection.clear() }
     androidx.compose.runtime.CompositionLocalProvider(com.aero.musicplayer.ui.components.LocalSongSelection provides selection) {
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
+            LazyColumn(state = listState, contentPadding = contentPadding, modifier = Modifier.fillMaxSize()) {
                 item { PageHeader(com.aero.musicplayer.ui.theme.tr("Downloads"), onBack = onBack) }
                 if (list.isEmpty()) {
                     item {
@@ -1380,24 +1391,36 @@ fun DownloadsScreen(contentPadding: PaddingValues, actions: SongActions, onBack:
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
-                items(list, key = { it.song.videoId }) { e ->
+                items(displayIds, key = { it }) { id ->
+                    val e = entryById[id] ?: return@items
                     val song = e.song.toSong()
-                    SongListItem(
-                        song = if (e.state == DownloadState.FAILED) song.copy(durationText = "Failed · tap to retry") else song,
-                        onClick = {
-                            when (e.state) {
-                                DownloadState.DONE -> actions.playAll(ready, ready.indexOfFirst { it.videoId == song.videoId }.coerceAtLeast(0), false, "Downloads")
-                                DownloadState.FAILED -> Downloads.retry(context, song.videoId)
-                                else -> Unit
-                            }
-                        },
-                        modifier = Modifier.animateItem(),
-                        isCurrent = song.videoId == actions.currentVideoId,
-                        isPlaying = actions.isPlaying,
-                        onPlayNext = { actions.playNext(song) },
-                        onAddToQueue = { actions.addToQueue(song) },
-                        tag = if (e.state == DownloadState.DONE) ({ DownloadQualityTag(e) }) else null,
-                    )
+                    Box(
+                        drag.rowModifier(id)
+                            .then(if (drag.draggingKey == null) Modifier.animateItem() else Modifier)
+                            .then(if (canDrag) drag.dragModifier(id) else Modifier),
+                    ) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            if (canDrag) ListDragHandle()
+                            SongListItem(
+                                song = if (e.state == DownloadState.FAILED) song.copy(durationText = "Failed · tap to retry") else song,
+                                onClick = {
+                                    when (e.state) {
+                                        DownloadState.DONE -> actions.playAll(ready, ready.indexOfFirst { it.videoId == song.videoId }.coerceAtLeast(0), false, "Downloads")
+                                        DownloadState.FAILED -> Downloads.retry(context, song.videoId)
+                                        else -> Unit
+                                    }
+                                },
+                                modifier = Modifier.weight(1f),
+                                isCurrent = song.videoId == actions.currentVideoId,
+                                isPlaying = actions.isPlaying,
+                                swipeToQueue = drag.draggingKey == null,
+                                enableLongPressMenu = !canDrag,
+                                onPlayNext = { actions.playNext(song) },
+                                onAddToQueue = { actions.addToQueue(song) },
+                                tag = if (e.state == DownloadState.DONE) ({ DownloadQualityTag(e) }) else null,
+                            )
+                        }
+                    }
                 }
             }
             com.aero.musicplayer.ui.components.SongSelectionBar(
@@ -1661,6 +1684,8 @@ fun LikedScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
     }
     val selection = com.aero.musicplayer.ui.components.rememberSongSelection()
     val context = LocalContext.current
+    val allOrders by CustomListOrder.orders.collectAsState()
+    val savedOrder = remember(allOrders) { allOrders[CustomListOrder.KEY_LIKED] ?: CustomListOrder.ensureLoaded(context, CustomListOrder.KEY_LIKED) }
     // Looking through the library, its order, and the page's own menu, as the
     // playlist pages have them.
     val search = remember { com.aero.musicplayer.ui.browse.PlaylistSearch() }
@@ -1673,18 +1698,27 @@ fun LikedScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
         if (searching) listState.scrollToItem(0)
     }
     val years = com.aero.musicplayer.ui.browse.rememberReleaseYears(order, songs)
-    val shown = remember(songs, query, order, years.takeIf { order == com.aero.musicplayer.ui.browse.ListOrder.RELEASE }) {
+    val shown = remember(songs, savedOrder, query, order, years.takeIf { order == com.aero.musicplayer.ui.browse.ListOrder.RELEASE }) {
         val q = query.trim()
         val found = if (q.isEmpty()) songs else songs.filter { it.title.contains(q, true) || it.artist.contains(q, true) }
         when (order) {
-            com.aero.musicplayer.ui.browse.ListOrder.DEFAULT -> found
-            // Liked is kept newest like first already.
-            com.aero.musicplayer.ui.browse.ListOrder.RECENT -> found
+            com.aero.musicplayer.ui.browse.ListOrder.DEFAULT,
+            com.aero.musicplayer.ui.browse.ListOrder.RECENT -> CustomListOrder.apply(found, { it.videoId }, savedOrder)
             com.aero.musicplayer.ui.browse.ListOrder.A_TO_Z -> found.sortedBy { it.title.lowercase() }
             com.aero.musicplayer.ui.browse.ListOrder.Z_TO_A -> found.sortedByDescending { it.title.lowercase() }
             else -> order.grouped(found, years) { it }
         }
     }
+    val visibleSongs = remember(shown, shownCount) { shown.take(shownCount) }
+    val visibleIds = remember(visibleSongs) { visibleSongs.map { it.videoId } }
+    val shownById = remember(shown) { shown.associateBy { it.videoId } }
+    val canDrag = (order == com.aero.musicplayer.ui.browse.ListOrder.DEFAULT || order == com.aero.musicplayer.ui.browse.ListOrder.RECENT) &&
+        query.isBlank() && !selection.active && visibleSongs.size > 1
+    val drag = rememberListDragReorder(listState, visibleIds) { droppedVisibleIds ->
+        val tail = shown.drop(visibleIds.size).map { it.videoId }
+        CustomListOrder.save(context, CustomListOrder.KEY_LIKED, droppedVisibleIds + tail)
+    }
+    val displayIds = if (drag.order.size == visibleIds.size) drag.order else visibleIds
     val selectionRows = remember(shown) { shown.map { it.videoId to it } }
 
     // The page's background as Settings ask for it: from the newest liked song's cover when the
@@ -1767,16 +1801,28 @@ fun LikedScreen(contentPadding: PaddingValues, actions: SongActions, onBack: () 
                             return@ListPageList
                         }
                         if (shown.isEmpty()) item { Text(com.aero.musicplayer.ui.theme.tr("No matching songs"), Modifier.padding(24.dp)) }
-                        itemsIndexed(shown.take(shownCount), key = { _, s -> s.videoId }) { i, song ->
-                            SongListItem(
-                                song = song,
-                                onClick = { actions.playAll(shown, i, false, "Liked Music") },
-                                modifier = Modifier.animateItem(),
-                                isCurrent = song.videoId == actions.currentVideoId,
-                                isPlaying = actions.isPlaying,
-                                onPlayNext = { actions.playNext(song) },
-                                onAddToQueue = { actions.addToQueue(song) },
-                            )
+                        itemsIndexed(displayIds, key = { _, id -> id }) { i, id ->
+                            val song = shownById[id] ?: return@itemsIndexed
+                            Box(
+                                drag.rowModifier(id)
+                                    .then(if (drag.draggingKey == null) Modifier.animateItem() else Modifier)
+                                    .then(if (canDrag) drag.dragModifier(id) else Modifier),
+                            ) {
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    if (canDrag) ListDragHandle()
+                                    SongListItem(
+                                        song = song,
+                                        onClick = { actions.playAll(shown, i, false, "Liked Music") },
+                                        modifier = Modifier.weight(1f),
+                                        isCurrent = song.videoId == actions.currentVideoId,
+                                        isPlaying = actions.isPlaying,
+                                        swipeToQueue = drag.draggingKey == null,
+                                        enableLongPressMenu = !canDrag,
+                                        onPlayNext = { actions.playNext(song) },
+                                        onAddToQueue = { actions.addToQueue(song) },
+                                    )
+                                }
+                            }
                         }
                         if (shownCount < shown.size) {
                             item(key = "liked-more") {

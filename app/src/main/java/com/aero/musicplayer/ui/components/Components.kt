@@ -304,6 +304,8 @@ fun SongListItem(
      * that aren't.
      */
     markDownload: Boolean = true,
+    /** Whether a long press on the row opens its menu; off where long-press drags to reorder. */
+    enableLongPressMenu: Boolean = true,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     // On a page where songs can be picked together: picking, a tap ticks the row instead of playing it.
@@ -365,11 +367,13 @@ fun SongListItem(
                         liquid?.tap(song.videoId, song.thumbnailUrl.artworkAt(ROW_ART_PX))
                         onClick()
                     }
-                }, onLongClick = {
-                    if (selecting) selection!!.toggle(selectKey, song)
-                    else if (hasMenu) {
-                        haptics.press()
-                        if (anchor.rect != null) contextOpen = true else menuOpen = true
+                }, onLongClick = if (!enableLongPressMenu) null else {
+                    {
+                        if (selecting) selection!!.toggle(selectKey, song)
+                        else if (hasMenu) {
+                            haptics.press()
+                            if (anchor.rect != null) contextOpen = true else menuOpen = true
+                        }
                     }
                 })
                 .then(if (poster) Modifier.drawBehind {
