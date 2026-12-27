@@ -2,13 +2,8 @@ package com.aero.musicplayer.ui.theme
 
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.EaseInOutCubic
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -20,17 +15,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -96,35 +82,7 @@ fun AeroTheme(
     val dark = settings.isDark()
     val seed = artworkSeed?.takeIf { settings.colorFromArtwork }
     val paletteIndex by HourlyPaletteStore.activeIndex.collectAsState()
-    val targetPalette = if (settings.hourlyPalette && seed == null) AERO_PALETTES[paletteIndex.coerceIn(AERO_PALETTES.indices)] else null
-    var activePalette by remember { mutableStateOf(targetPalette) }
-    val contentLayer = rememberGraphicsLayer()
-    var fadeSnapshot by remember { mutableStateOf<ImageBitmap?>(null) }
-    val fadeAlpha = remember { Animatable(0f) }
-    LaunchedEffect(targetPalette) {
-        if (targetPalette == activePalette) return@LaunchedEffect
-        val captured = if (targetPalette != null && activePalette != null &&
-            contentLayer.size.width > 0 && contentLayer.size.height > 0
-        ) {
-            runCatching { contentLayer.toImageBitmap() }.getOrNull()
-        } else {
-            null
-        }
-        if (captured != null) {
-            fadeSnapshot = captured
-            fadeAlpha.snapTo(1f)
-            activePalette = targetPalette
-            try {
-                fadeAlpha.animateTo(0f, tween(durationMillis = PALETTE_CROSSFADE_MS, easing = EaseInOutCubic))
-            } finally {
-                fadeSnapshot = null
-            }
-        } else {
-            fadeSnapshot = null
-            fadeAlpha.snapTo(0f)
-            activePalette = targetPalette
-        }
-    }
+    val activePalette = if (settings.hourlyPalette && seed == null) AERO_PALETTES[paletteIndex.coerceIn(AERO_PALETTES.indices)] else null
     LaunchedEffect(settings.hourlyPalette) {
         if (!settings.hourlyPalette) return@LaunchedEffect
         while (true) {
@@ -170,32 +128,7 @@ fun AeroTheme(
             LocalAppShapes provides shapes,
             com.aero.musicplayer.ui.components.LocalFocusRingColor provides MaterialTheme.colorScheme.primary,
         ) {
-            if (settings.hourlyPalette) {
-                Box(Modifier.fillMaxSize()) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .drawWithContent {
-                                contentLayer.record { this@drawWithContent.drawContent() }
-                                drawLayer(contentLayer)
-                            },
-                    ) {
-                        content()
-                    }
-                    fadeSnapshot?.let { img ->
-                        Image(
-                            bitmap = img,
-                            contentDescription = null,
-                            contentScale = ContentScale.FillBounds,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .graphicsLayer { alpha = fadeAlpha.value },
-                        )
-                    }
-                }
-            } else {
-                content()
-            }
+            content()
         }
     }
 }
@@ -302,9 +235,6 @@ internal fun ColorScheme.animated(fade: Boolean = schemeFades()): ColorScheme {
 
 /** How long a scheme takes to fade to a new song's colours. */
 internal const val SCHEME_FADE_MS = 260
-
-/** How long a GPU snapshot crossfade takes when switching hourly palettes. */
-private const val PALETTE_CROSSFADE_MS = 550
 
 /**
  * Whether a theme's colours fade between songs, or change at once: at once with motion
